@@ -406,6 +406,7 @@ body.narrow #left{left:0} body.narrow #right{right:0}
 .finDet .hf{width:calc(50% - 4px)}
 .sdAcct{display:grid;gap:6px;max-height:260px;overflow:auto}.sdRow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;color:var(--ink)}.sdRow:hover{border-color:var(--accent)}.sdRow[disabled]{cursor:default;opacity:.75}.sdRow span{grid-column:1;font-size:12px}.sdRow small{grid-row:1;grid-column:2;font-size:11.5px}
 .sdScenes{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px}.sdSc{display:grid;grid-template-columns:auto 44px 1fr auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink);cursor:pointer}.sdSc span{font-family:var(--mono,monospace);font-size:12px}.sdSc small{font-size:11.5px;white-space:nowrap}
+body.shareView #tools,body.shareView .toolbar{pointer-events:auto}#shareBar{display:flex;align-items:center;gap:12px;flex:1;min-width:0}#shareBar .shBrand{font:italic 500 15px/1 'EB Garamond',serif;color:var(--amber,#bd5103);white-space:nowrap}#shareBar .shMid{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}#shareBar .shSub{margin-left:8px;font-size:12.5px}.shRow{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px;margin:5px 0}.shWho{display:flex;flex-direction:column;min-width:0}.shBtns{display:flex;gap:5px;flex-shrink:0}.shOff{font-size:11.5px;font-weight:700;color:#c92a2a}
 </style>
 </head>
 <body>
@@ -1984,7 +1985,7 @@ async function openProjects(pick){openModal('<h3>Projects</h3><div class="empty"
   const demoOpen=untouchedDemo(projId);if(pick)list=list.filter(p=>!untouchedDemo(p.id));
   const where=ACCT_UID?(LIST_OK?list.filter(p=>p.where==='account').length+' in your Clementine Films account. ':'')+'Saved to your account, so they open in any browser where you sign in.':DB?'Saved to your Claude account, so they appear wherever you open this page signed in.':'Saved in this browser only. Sign in from the top bar to keep them in your account.';
   openModal(`<h3>${pick?'Your projects':'Projects'}</h3>${ACCT_UID&&!LIST_OK?'<div class="stoBox"><p class="acErr" style="margin:0 0 6px!important">Couldn’t reach your account just now, so this list only shows the projects saved in this browser.</p><button class="btn sm" id="mRetry">Try again</button></div>':''}<div class="pSub">${pick?'Pick a project to open, or start a new one. ':''}${where}</div>${list.map(p=>`<div class="projRow ${p.id===projId&&!pick?'cur':''}"><div><b>${esc(p.title)}</b><small>${p.updated?new Date(p.updated).toLocaleString():''}</small></div>${p.id===projId&&!pick?'<span style="font-size:11px;color:var(--amber)">open</span>':`<button class="btn sm${pick?' pri':''}" data-open="${p.id}">Open</button><button class="btn sm danger" data-delp="${p.id}">Delete</button>`}</div>`).join('')||'<div class="empty">No projects yet.</div>'}
-  <div class="mFoot" style="justify-content:space-between"><div style="display:flex;gap:6px"><button class="btn${pick?' pri':''}" id="mNew">New blank project</button><button class="btn" id="mDemo">${pick?'Start from the example':'New example project'}</button></div><button class="btn" data-close ${pick?'data-keepex':''}>${pick&&demoOpen?'Look at the example':'Close'}</button></div>`);
+  <div class="mFoot" style="justify-content:space-between"><div style="display:flex;gap:6px"><button class="btn${pick?' pri':''}" id="mNew">New blank project</button><button class="btn" id="mDemo">${pick?'Start from the example':'New example project'}</button>${pick?'':'<button class="btn" id="mShare">Share this plan…</button>'}</div><button class="btn" data-close ${pick?'data-keepex':''}>${pick&&demoOpen?'Look at the example':'Close'}</button></div>`);
   const dropDemo=old=>{if(DEMO_ID===old&&untouchedDemo(old)){const all=lsGet('lplot.projects')||{};delete all[old];lsSet('lplot.projects',all);const d=demoIds();delete d[old];lsSet('lplot.demos',d);DEMO_ID=null;}};
   $('#modalBox').onclick=async e=>{if(e.target.closest('[data-keepex]')){try{sessionStorage.setItem('lplot.keepex','1');}catch(_){}}const o=e.target.closest('[data-open]');if(o){const p=list.find(x=>x.id===o.dataset.open);if(p){clearTimeout(saveTimer);if(dirty)await doSave();const old=projId;loadProject(p.id,p.json);dropDemo(old);closeModal();}return;}
     const d=e.target.closest('[data-delp]');if(d){if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Delete for good?';setTimeout(()=>{if(d.isConnected){d.dataset.sure='';d.textContent='Delete';}},4000);return;}
@@ -7916,7 +7917,53 @@ document.addEventListener('toggle',e=>{const k=e.target&&e.target.dataset&&e.tar
    ============================================================ */
 window.addEventListener('resize',resize);
 renderTools();renderLib();updHint();
-boot().then(()=>{resize();fit();});
+/* ============================================================
+   Share plan: a private read-only link to this project (scenes, setups, shots and plan
+   images). Recipients look through it and print or download from Print & Export;
+   nothing they do is saved. Same link storage as Script Desk (shares/{id}).
+   ============================================================ */
+const SHARE_ID=(new URLSearchParams(location.search)).get('share');
+const shareUrl=id=>location.origin+location.pathname+'?share='+id;
+const newShareId=()=>{const a=new Uint8Array(15);crypto.getRandomValues(a);return [...a].map(b=>b.toString(36).padStart(2,'0')).join('').slice(0,24);};
+function planSnapshot(){const json=JSON.stringify(P);const imgs={};Object.keys(IMG).forEach(k=>{if(json.includes(k))imgs[k]=IMG[k];});return JSON.stringify({v:1,p:P,img:imgs});}
+async function openSharePlan(){if(!(ACCT_FB&&window.CFAccount&&CFAccount.user())){openModal(`<h3>Share this plan</h3><div class="pSub">Share links live in your Clementine Films account, so sign in first. Your plan stays private until you make a link.</div><div class="mFoot"><button class="btn" data-close>Close</button><button class="btn pri" id="shSign">Sign in</button></div>`);$('#shSign').onclick=()=>{closeModal();showWelcome();};return;}
+  let list=null;const fmtD=ms=>ms?new Date(ms).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+  const draw=()=>{openModal(`<h3>Share this plan</h3><div class="pSub">A private, read-only link to <b>${esc(P.title||'this project')}</b>: every scene, setup and shot, with plan images. Anyone with the link can look through it and print or download from Print &amp; Export, no account needed, until you turn it off.</div>
+    <div class="f" style="display:flex;gap:10px"><div style="flex:2"><label for="shFor">Who it’s for (optional)</label><input class="in" id="shFor" placeholder="Name, shown at the top of their view"></div><div style="flex:1"><label for="shExp">Expires (optional)</label><input class="in" type="date" id="shExp"></div></div>
+    <button class="btn pri" id="shGo">Create link</button>
+    <div class="f" style="margin-top:14px"><label>Your links for this project</label><div id="shList">${list===null?'<div class="pSub">Loading…</div>':list.length?list.map(x=>{const off=x.off||(x.expiresMs&&x.expiresMs<Date.now());return `<div class="shRow"><div class="shWho"><b>${esc(x.for||'Anyone with the link')}</b><span class="pSub" style="margin:0">updated ${fmtD(x.updated)}${x.expiresMs?' · expires '+fmtD(x.expiresMs):''}</span>${off?'<span class="shOff">Off</span>':''}</div>
+        <div class="shBtns">${off?`<button class="btn sm" data-shon="${x.id}">Turn on</button>`:`<button class="btn sm" data-shcp="${x.id}">Copy link</button><button class="btn sm" data-shup="${x.id}" title="Replace with the plan as it is now">Update</button><button class="btn sm" data-shoff="${x.id}">Turn off</button>`}<button class="btn sm" data-shdel="${x.id}" aria-label="Delete link">×</button></div></div>`;}).join(''):'<div class="pSub">No links yet.</div>'}</div></div>
+    <div class="mFoot"><button class="btn" data-close>Done</button></div>`);
+    $('#modalBox').onclick=async e=>{const t=e.target.closest('button');if(!t)return;
+      const copy=async id=>{try{await navigator.clipboard.writeText(shareUrl(id));toast('Link copied');}catch(err){prompt('Copy this link',shareUrl(id));}};
+      try{
+        if(t.id==='shGo'){t.disabled=true;t.textContent='Creating…';const id=newShareId();const exp=$('#shExp').value?new Date($('#shExp').value+'T23:59:59').getTime():0;
+          await CFAccount.shareSave(id,{tool:'shotplot',project:projId,title:P.title||'Untitled',for:$('#shFor').value.trim().slice(0,80),by:(CFAccount.user().displayName||''),expiresMs:exp,off:false},planSnapshot());
+          await copy(id);list=null;draw();load();return;}
+        const id=t.dataset.shcp||t.dataset.shup||t.dataset.shoff||t.dataset.shon||t.dataset.shdel;if(!id)return;
+        if(t.dataset.shcp)return copy(id);
+        if(t.dataset.shup){t.textContent='Updating…';await CFAccount.shareSave(id,{title:P.title||'Untitled'},planSnapshot());toast('Link now shows the plan as it is');}
+        if(t.dataset.shoff){await CFAccount.shareSet(id,{off:true});toast('Link turned off');}
+        if(t.dataset.shon){await CFAccount.shareSet(id,{off:false,expiresMs:0});toast('Link turned on');}
+        if(t.dataset.shdel){if(!confirm('Delete this link? Anyone who has it won’t be able to open it.'))return;await CFAccount.shareDelete(id);}
+        load();
+      }catch(err){console.error(err);toast(/permission/i.test(String(err&&(err.code||err.message)))?'Sharing isn’t set up in Firebase yet. The share rules need publishing.':'Couldn’t reach your account. Check your connection.',6000);draw();}};};
+  const load=async()=>{try{list=(await CFAccount.shareList('shotplot')).filter(x=>x.project===projId);}catch(e){list=[];}if($('#shList'))draw();};
+  draw();load();}
+document.addEventListener('click',e=>{if(e.target.closest('#mShare'))openSharePlan();});
+/* the recipient's view */
+async function bootShare(){document.body.classList.add('shareView');
+  const top=$('#top');[...top.children].forEach(c=>{if(!['bLeft','bRight','bShotList','bExport','bTheme'].includes(c.id))c.style.display='none';});
+  const bar=document.createElement('div');bar.id='shareBar';bar.innerHTML='<div class="shBrand">Clementine Films · Shot Plot</div><div class="shMid">Opening the plan…</div>';top.prepend(bar);
+  scheduleSave=function(){};doSave=async function(){};showWelcome=function(){};
+  let r=null,err='';try{r=await CFAccount.shareGet(SHARE_ID);}catch(e){err=String(e&&(e.code||e.message)||'');}
+  if(!r||!r.json){bar.querySelector('.shMid').innerHTML=`<b>${/permission/i.test(err)||!r?'This link has been turned off or has expired.':'This plan couldn’t be opened. Check your connection and reload.'}</b>`;return;}
+  const d=JSON.parse(r.json),m=r.meta;Object.assign(IMG,d.img||{});
+  P=normalize(d.p);P.example=false;P.demo=false;projId='share-'+SHARE_ID;DEMO_ID=null;V.sceneId=V.setupId=V.shotId=null;V.sel=null;fixView();undoStack=[];redoStack=[];changed(true,true);setTimeout(fit,30);
+  bar.querySelector('.shMid').innerHTML=`<b>${esc(P.title||'Untitled')}</b><span class="shSub">${m.for?'Shared for '+esc(m.for):'Read-only'}${m.by?' by '+esc(m.by):''} · changes here aren’t saved</span>`;
+  setStat('ok','Read-only copy');const eb=document.createElement('button');eb.className='btn pri';eb.textContent='Print & export';eb.onclick=()=>openExport();bar.appendChild(eb);document.title=(P.title||'Plan')+' · Shot Plot';}
+
+(SHARE_ID?bootShare():boot()).then(()=>{resize();fit();});
 resize();
 if('serviceWorker' in navigator&&!(window.claude&&window.claude.use)&&/^(https:|http:\/\/localhost)/.test(location.href))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
