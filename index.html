@@ -37,7 +37,7 @@ button{cursor:pointer}
 #welcome[hidden]{display:none}
 .wl-art{position:relative;overflow:hidden;background:#100e0c;color:#f3e9d7;padding:44px clamp(28px,5vw,72px);display:flex;flex-direction:column}
 .wl-mark{font:italic 400 22px/1 'EB Garamond',Garamond,Georgia,serif;color:#f3e9d7}
-.wl-page{position:relative;margin:auto 0;max-width:620px;background:#f6efe3;padding:18px;box-shadow:0 30px 60px rgba(0,0,0,.55);transform:rotate(-1.6deg)}
+.wl-page{position:relative;margin:auto 0;max-width:620px;background:#ece0c6;padding:18px;box-shadow:0 30px 60px rgba(0,0,0,.55);transform:rotate(-1.6deg)}
 .wl-plan{display:block;width:100%;height:auto}
 .wl-head{margin:0;font:400 clamp(52px,7.6vw,112px)/.95 'EB Garamond',Garamond,Georgia,serif;letter-spacing:-.01em;color:#f3e9d7}
 .wl-head em{color:#f0935a;font-style:italic}
@@ -501,7 +501,10 @@ body.narrow #left{left:0} body.narrow #right{right:0}
   <path d="M126 262 L196 128 L368 236 Z" fill="#bd5103" fill-opacity=".05" stroke="#bd5103" stroke-width="1.8" stroke-linejoin="round"/>
   <g transform="translate(116 272) rotate(-45)"><rect x="-20" y="-13" width="34" height="26" rx="3" fill="#bd5103"/><rect x="14" y="-7" width="12" height="14" fill="#bd5103"/></g>
   <rect x="70" y="300" width="74" height="22" rx="3" fill="#bd5103"/><text x="78" y="315" font-family="IBM Plex Mono,monospace" font-size="11" font-weight="700" fill="#fff">A · 35mm</text>
-</svg></div>
+<defs><filter id="wlGrainP" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="11" result="n"/><feColorMatrix in="n" values="0 0 0 0 .32  0 0 0 0 .24  0 0 0 0 .16  0 0 0 -1.4 .62"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+<filter id="wlSpeckP" x="0" y="0" width="100%" height="100%"><feTurbulence type="turbulence" baseFrequency=".6" numOctaves="1" seed="4" result="t"/><feColorMatrix in="t" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -26 0 0 0 2.1"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+<radialGradient id="wlEdgeP" cx="50%" cy="45%" r="75%"><stop offset="45%" stop-color="#6b4b25" stop-opacity="0"/><stop offset="100%" stop-color="#5a3a17" stop-opacity=".42"/></radialGradient></defs>
+<rect x="-40" y="-40" width="640" height="420" fill="url(#wlEdgeP)"/><rect x="-40" y="-40" width="640" height="420" fill="#000" filter="url(#wlGrainP)" opacity=".5"/><rect x="-40" y="-40" width="640" height="420" fill="#fff" filter="url(#wlSpeckP)" opacity=".55"/></svg></div>
     <h1 class="wl-head" id="wlTitle">Shot <em>Plot</em></h1>
   </div>
   <div class="wl-form"><div class="wl-box">
