@@ -1866,9 +1866,9 @@ async function connectAccount(){setStat('busy','Syncing with your account…');
     if(n)setTimeout(()=>toast(`Moved ${n} project${n===1?'':'s'} from this browser into your account`),2600);
     connectTry=0;const seenKey='lplot.seen.'+ACCT_UID;const firstHere=!lsGet(seenKey);lsSet(seenKey,1);
     const cur=list.find(p=>p.id===projId);
-    if((fresh||firstHere)&&!dirty&&!undoStack.length){const pick=list.find(p=>p.json&&p.id!==projId&&!untouchedDemo(p.id));
-      if(pick&&(fresh||(pick.updated||0)>(P.updated||0))){const old=projId;loadProject(pick.id,pick.json);if(DEMO_ID===old){const all=lsGet('lplot.projects')||{};delete all[old];lsSet('lplot.projects',all);DEMO_ID=null;}
-        if(firstHere)setTimeout(()=>toast(`Opened “${pick.title||'Untitled'}”, your most recent project. The rest are under Projects.`),n?5200:600);}}
+    if((fresh||firstHere)&&!dirty&&!undoStack.length){const others=list.filter(p=>p.json&&p.id!==projId&&!untouchedDemo(p.id));
+      let keep=false;try{keep=fresh&&!firstHere&&!!sessionStorage.getItem('lplot.keepex');}catch(_){}
+      if(others.length&&!keep&&!$('#modal').classList.contains('open'))setTimeout(()=>{if(!$('#modal').classList.contains('open'))openProjects(true);},350);}
     else if(cur&&cur.where==='account'&&(cur.updated||0)>(P.updated||0)&&!undoStack.length&&!dirty)loadProject(cur.id,cur.json);
     await mylibSync();
     if(!saving&&!dirty)setStat('ok','Saved to your account');}
@@ -1971,15 +1971,21 @@ function closeModal(){$('#modal').classList.remove('open');}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal();});
 function confirmBox(title,body,fn){openModal(`<h3>${esc(title)}</h3><div style="color:var(--sub)">${esc(body)}</div><div class="mFoot"><button class="btn" data-close>Cancel</button><button class="btn pri" id="mOK" style="background:var(--red);border-color:var(--red);color:#fff">Delete</button></div>`);$('#mOK').onclick=()=>{closeModal();fn();};}
 function showText(title,t){openModal(`<h3>${esc(title)}</h3><textarea class="in" style="height:300px;font:12px var(--mono)">${esc(t)}</textarea><div class="mFoot"><button class="btn" data-close>Close</button></div>`);}
-$('#bProjects').onclick=async()=>{openModal('<h3>Projects</h3><div class="empty">Loading…</div>');const list=await listProjects();
-  openModal(`<h3>Projects</h3>${ACCT_UID&&!LIST_OK?'<div class="stoBox"><p class="acErr" style="margin:0 0 6px!important">Couldn’t reach your account just now, so this list only shows the projects saved in this browser.</p><button class="btn sm" id="mRetry">Try again</button></div>':''}<div class="pSub">${ACCT_UID?(LIST_OK?list.filter(p=>p.where==='account').length+' in your Clementine Films account. ':'')+'Saved to your account, so they open in any browser where you sign in.':DB?'Saved to your Claude account, so they appear wherever you open this page signed in.':'Saved in this browser only. Sign in from the top bar to keep them in your account.'}</div>${list.map(p=>`<div class="projRow ${p.id===projId?'cur':''}"><div><b>${esc(p.title)}</b><small>${p.updated?new Date(p.updated).toLocaleString():''}</small></div>${p.id===projId?'<span style="font-size:11px;color:var(--amber)">open</span>':`<button class="btn sm" data-open="${p.id}">Open</button><button class="btn sm danger" data-delp="${p.id}">Delete</button>`}</div>`).join('')}
-  <div class="mFoot" style="justify-content:space-between"><div style="display:flex;gap:6px"><button class="btn" id="mNew">New blank project</button><button class="btn" id="mDemo">New example project</button></div><button class="btn" data-close>Close</button></div>`);
-  $('#modalBox').onclick=async e=>{const o=e.target.closest('[data-open]');if(o){const p=list.find(x=>x.id===o.dataset.open);if(p){clearTimeout(saveTimer);if(dirty)await doSave();loadProject(p.id,p.json);closeModal();}}
-    const d=e.target.closest('[data-delp]');if(d){const id=d.dataset.delp;const all=lsGet('lplot.projects')||{};delete all[id];lsSet('lplot.projects',all);if(CLOUD()){try{await PCOL().doc(id).delete();}catch(err){}}d.closest('.projRow').remove();toast('Project deleted');}
-    if(e.target.id==='mRetry'){$('#bProjects').click();return;}
-    if(e.target.id==='mNew'){if(dirty)await doSave();newProject(false);closeModal();}
-    if(e.target.id==='mDemo'){if(dirty)await doSave();newProject(true);closeModal();}};
-};
+/* Projects: the full list; in "pick" mode (first sign-in on a browser) it's the place to choose what to open */
+async function openProjects(pick){openModal('<h3>Projects</h3><div class="empty">Loading…</div>');let list=await listProjects();
+  const demoOpen=untouchedDemo(projId);if(pick)list=list.filter(p=>!untouchedDemo(p.id));
+  const where=ACCT_UID?(LIST_OK?list.filter(p=>p.where==='account').length+' in your Clementine Films account. ':'')+'Saved to your account, so they open in any browser where you sign in.':DB?'Saved to your Claude account, so they appear wherever you open this page signed in.':'Saved in this browser only. Sign in from the top bar to keep them in your account.';
+  openModal(`<h3>${pick?'Your projects':'Projects'}</h3>${ACCT_UID&&!LIST_OK?'<div class="stoBox"><p class="acErr" style="margin:0 0 6px!important">Couldn’t reach your account just now, so this list only shows the projects saved in this browser.</p><button class="btn sm" id="mRetry">Try again</button></div>':''}<div class="pSub">${pick?'Pick a project to open, or start a new one. ':''}${where}</div>${list.map(p=>`<div class="projRow ${p.id===projId&&!pick?'cur':''}"><div><b>${esc(p.title)}</b><small>${p.updated?new Date(p.updated).toLocaleString():''}</small></div>${p.id===projId&&!pick?'<span style="font-size:11px;color:var(--amber)">open</span>':`<button class="btn sm${pick?' pri':''}" data-open="${p.id}">Open</button><button class="btn sm danger" data-delp="${p.id}">Delete</button>`}</div>`).join('')||'<div class="empty">No projects yet.</div>'}
+  <div class="mFoot" style="justify-content:space-between"><div style="display:flex;gap:6px"><button class="btn${pick?' pri':''}" id="mNew">New blank project</button><button class="btn" id="mDemo">${pick?'Start from the example':'New example project'}</button></div><button class="btn" data-close ${pick?'data-keepex':''}>${pick&&demoOpen?'Look at the example':'Close'}</button></div>`);
+  const dropDemo=old=>{if(DEMO_ID===old&&untouchedDemo(old)){const all=lsGet('lplot.projects')||{};delete all[old];lsSet('lplot.projects',all);const d=demoIds();delete d[old];lsSet('lplot.demos',d);DEMO_ID=null;}};
+  $('#modalBox').onclick=async e=>{if(e.target.closest('[data-keepex]')){try{sessionStorage.setItem('lplot.keepex','1');}catch(_){}}const o=e.target.closest('[data-open]');if(o){const p=list.find(x=>x.id===o.dataset.open);if(p){clearTimeout(saveTimer);if(dirty)await doSave();const old=projId;loadProject(p.id,p.json);dropDemo(old);closeModal();}return;}
+    const d=e.target.closest('[data-delp]');if(d){if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Delete for good?';setTimeout(()=>{if(d.isConnected){d.dataset.sure='';d.textContent='Delete';}},4000);return;}
+      const id=d.dataset.delp;const all=lsGet('lplot.projects')||{};delete all[id];lsSet('lplot.projects',all);if(CLOUD()){try{await PCOL().doc(id).delete();}catch(err){}}d.closest('.projRow').remove();toast('Project deleted');return;}
+    if(e.target.id==='mRetry'){openProjects(pick);return;}
+    if(e.target.id==='mNew'){if(dirty)await doSave();const old=projId;newProject(false);dropDemo(old);closeModal();}
+    if(e.target.id==='mDemo'){if(dirty)await doSave();if(pick&&demoOpen){try{sessionStorage.setItem('lplot.keepex','1');}catch(_){}closeModal();return;}newProject(true);closeModal();}};
+}
+$('#bProjects').onclick=()=>openProjects(false);
 $('#bHelp').onclick=()=>openModal(`<h3>How to use it</h3>
 <div style="font-size:12.5px;color:#c9ced5;line-height:1.55;margin-bottom:12px">
 <b>1. Break it down.</b> Open the library panel (top-left button or <b>[</b>) to add scenes, setups and shots, or import your shot list from the <b>Shot list</b> button. A new setup carries over the walls, set pieces, actors and power, but not the lights. For the reverse angle, use <b>Make turnaround</b> (Shot tab ▸ Manage): it copies the room, actors and lights without the camera and marks the setup <b>↺ turn</b>. You can also set any setup’s <b>Build</b> to New lighting or Turnaround. Each shot keeps its own characters and camera: <b>+ shot</b> starts from a copy of the shot you’re on, and moving, changing or deleting a character or the camera only changes that shot. Your Shotlist Sequencer’s Shot List MASTER can be pasted straight into <b>Shot list ▸ Import a shot list</b>.<br>
