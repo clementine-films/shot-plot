@@ -407,6 +407,7 @@ body.narrow #left{left:0} body.narrow #right{right:0}
 .sdAcct{display:grid;gap:6px;max-height:260px;overflow:auto}.sdRow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;color:var(--ink)}.sdRow:hover{border-color:var(--accent)}.sdRow[disabled]{cursor:default;opacity:.75}.sdRow span{grid-column:1;font-size:12px}.sdRow small{grid-row:1;grid-column:2;font-size:11.5px}
 .sdScenes{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px}.sdSc{display:grid;grid-template-columns:auto 44px 1fr auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink);cursor:pointer}.sdSc span{font-family:var(--mono,monospace);font-size:12px}.sdSc small{font-size:11.5px;white-space:nowrap}
 body.shareView #tools,body.shareView .toolbar{pointer-events:auto}#shareBar{display:flex;align-items:center;gap:12px;flex:1;min-width:0}#shareBar .shBrand{font:italic 500 15px/1 'EB Garamond',serif;color:var(--amber,#bd5103);white-space:nowrap}#shareBar .shMid{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}#shareBar .shSub{margin-left:8px;font-size:12.5px}.shRow{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px;margin:5px 0}.shWho{display:flex;flex-direction:column;min-width:0}.shBtns{display:flex;gap:5px;flex-shrink:0}.shOff{font-size:11.5px;font-weight:700;color:#c92a2a}
+.sdChg{display:flex;gap:12px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:10px 0}.sdChgB{display:flex;gap:6px;align-items:center;flex-shrink:0}.sdChgB select.in{width:150px;padding:3px 6px}
 </style>
 </head>
 <body>
@@ -2099,20 +2100,25 @@ function openShotImport(){openModal(`<h3>Import a shot list</h3><div class="pSub
   $('#slBack').onclick=openShotList;$('#slGo').onclick=()=>{const r=importShotList($('#slPaste').value);if(r.err){toast(r.err);return;}toast(`${r.added} shot${r.added===1?'':'s'} added, ${r.updated} updated${r.setups?`, ${r.setups} new setup${r.setups===1?'':'s'}`:''}`);openShotList();};}
 /* ---- link from Script Desk: scenes, sides and setups in one file ---- */
 const sdHash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return h+':'+t.length;};
-function applyScriptDesk(o,withText){const IE={'INT':'INT.','EXT':'EXT.','INT/EXT':'INT./EXT.','EXT/INT':'INT./EXT.','EST':'EXT.','INT.':'INT.','EXT.':'EXT.','INT./EXT.':'INT./EXT.'};let scN=0,scU=0,shN=0,shU=0,linked=0;
+function applyScriptDesk(o,withText){const IE={'INT':'INT.','EXT':'EXT.','INT/EXT':'INT./EXT.','EXT/INT':'INT./EXT.','EST':'EXT.','INT.':'INT.','EXT.':'EXT.','INT./EXT.':'INT./EXT.'};let scN=0,scU=0,shN=0,shU=0,linked=0;const chg=[],known=new Set(P.sdKnown||[]),stamp=Date.now();const byId=id=>{let f=null;P.scenes.forEach(z=>z.setups.forEach(su=>su.shots.forEach(q=>{if(q.sdId===id)f=q;})));return f;};
   o.scenes.forEach(x=>{const num=String(x.num||'').trim();if(!num)return;let sc=P.scenes.find(s=>String(s.num).toLowerCase()===num.toLowerCase());const fresh=!sc;if(!sc){sc=mkScene(num);P.scenes.push(sc);scN++;}else scU++;
     const own=fresh||sc.sd;if(x.ie&&IE[x.ie]&&(own||sc.loc==='LOCATION'))sc.ie=IE[x.ie];if(x.loc&&(own||sc.loc==='LOCATION'))sc.loc=x.loc;if(x.tod&&own)sc.tod=x.tod;if(x.syn&&(!sc.desc||sc.sdDesc===sc.desc)){sc.desc=x.syn;sc.sdDesc=x.syn;}
     const text=withText&&typeof x.text==='string'?x.text:null;if(text!=null&&(!sc.script||sc.sdH===sdHash(sc.script))){sc.script=text;sc.sdH=sdHash(text);}sc.sd=1;
-    (x.setups||[]).forEach(u=>{const sn=String(u.label||'').trim();if(!sn)return;let sh=null;sc.setups.forEach(su=>su.shots.forEach(q=>{if(String(q.num).toLowerCase()===sn.toLowerCase())sh=q;}));
-      if(!sh){const su=sdSetup(sc,u.grp);sh=su.shots.find(q=>!q.desc&&!q.items.length&&!q.notes&&!(q.cover||[]).length&&!q.sd);if(sh)sh.num=sn;else{sh=mkShot(sn);su.shots.push(sh);seedShot(su,sh);}shN++;}else shU++;
-      sh.sd=1;if(u.desc&&(!sh.desc||sh.sdDesc===sh.desc)){sh.desc=u.desc;sh.sdDesc=u.desc;const low=u.desc.toLowerCase();const z=SIZES.find(k=>low===k.toLowerCase()||low.startsWith(k.toLowerCase()+' ')||low.startsWith(k.toLowerCase()+','));if(z)sh.size=z;}
+    (x.setups||[]).forEach(u=>{const sn=String(u.label||'').trim();if(!sn)return;let sh=u.id?byId(u.id):null;
+      if(!sh&&u.id&&known.has(u.id)){chg.push({kind:'gone',id:u.id,label:sn,sc:num});return;}
+      if(sh){if(sh.sdLabel!=null&&sh.sdLabel!==sn){if(sh.num===sh.sdLabel){chg.push({kind:'renamed',from:sh.num,to:sn});sh.num=sn;}else chg.push({kind:'diff',shId:sh.id,here:sh.num,sd:sn});}}
+      if(!sh)sc.setups.forEach(su=>su.shots.forEach(q=>{if(!q.sdId&&!q.sdUnlinked&&String(q.num).toLowerCase()===sn.toLowerCase())sh=q;}));
+      if(!sh){const su=sdSetup(sc,u.grp);sh=su.shots.find(q=>!q.desc&&!q.items.length&&!q.notes&&!(q.cover||[]).length&&!q.sd);if(sh)sh.num=sn;else{sh=mkShot(sn);su.shots.push(sh);seedShot(su,sh);}sh.sdNew=stamp;shN++;}else shU++;
+      sh.sd=1;if(u.id){sh.sdId=u.id;known.add(u.id);}sh.sdLabel=sn;delete sh.sdFlag;if(u.desc&&(!sh.desc||sh.sdDesc===sh.desc)){sh.desc=u.desc;sh.sdDesc=u.desc;const low=u.desc.toLowerCase();const z=SIZES.find(k=>low===k.toLowerCase()||low.startsWith(k.toLowerCase()+' ')||low.startsWith(k.toLowerCase()+','));if(z)sh.size=z;}
       if(u.shot)sh.status='Shot';
       const sz=sdSize(u);if(sz&&(sh.sdSz===undefined?!sh.items.length||sh.size==='MS':sh.sdSz===sh.size)){sh.size=sz;sh.sdSz=sz;}
       const an=ANGLES.find(a=>a.toLowerCase()===String(u.ang||'').toLowerCase());if(an&&(sh.sdAng===undefined||sh.sdAng===sh.angle)){sh.angle=an;sh.sdAng=an;}
       const mv=sdMove(u.mv);if(mv&&(sh.sdMv===undefined||sh.sdMv===sh.move)){sh.move=mv;sh.sdMv=mv;}
       if(u.lens&&!/\bmm\b|lens/i.test(sh.notes||'')){sh.notes=((sh.notes||'')+(sh.notes?'\n':'')+'Lens: '+u.lens).trim();}
       if(text!=null&&sc.script===text&&u.e>u.s&&u.e<=text.length){sh.cover=[{s:u.s,e:u.e,t:text.slice(u.s,u.e)}];linked++;}});});
-  if(o.credit){P.credits=P.credits||{};const m=/Directed by ([^·•|]+)/i.exec(o.credit);if(m&&!P.credits.director)P.credits.director=m[1].trim();}return {scN,scU,shN,shU,linked};}
+  if(o.credit){P.credits=P.credits||{};const m=/Directed by ([^·•|]+)/i.exec(o.credit);if(m&&!P.credits.director)P.credits.director=m[1].trim();}
+  if(Array.isArray(o.ids)){const live=new Set(o.ids);const log=o.shotLog||[];P.scenes.forEach(z=>z.setups.forEach(su=>su.shots.forEach(q=>{if(!q.sdId||live.has(q.sdId))return;const e=log.filter(x=>x.id===q.sdId||(x.ids||[]).includes(q.sdId)).pop();const f=e&&e.kind==='merge'&&e.toId!==q.sdId?{kind:'merged',to:e.to,toId:e.toId,where:e.where||''}:e&&e.kind==='cut'?{kind:'cut',where:e.where||''}:{kind:'gone'};q.sdFlag=f;chg.push({kind:'flag',shId:q.id,label:q.num,sc:z.num,setup:su.name,flag:f});})));}
+  P.sdKnown=[...known];return {scN,scU,shN,shU,linked,chg};}
 // Script Desk setup 1, 2, 3 → Setup A, B, C here
 function sdSetup(sc,grp){if(!grp)return sc.setups[0];const name='Setup '+(grp<=26?String.fromCharCode(64+grp):grp);let su=sc.setups.find(x=>x.name===name);if(su)return su;if(grp===1&&sc.setups[0]&&/^Setup A$/.test(sc.setups[0].name))return sc.setups[0];su=mkSetup(name);sc.setups.push(su);return su;}
 function sdSize(u){const map={'2-shot':'2-Shot'};const z=map[String(u.sz||'').toLowerCase()]||SIZES.find(k=>k.toLowerCase()===String(u.sz||'').toLowerCase());if(z)return z;if(String(u.ang||'')==='OTS')return 'OTS';return null;}
@@ -2121,13 +2127,13 @@ function importScriptDesk(raw){let o;try{o=typeof raw==='string'?JSON.parse(raw)
   if(!o||o.kind!=='scriptdesk-link'||!Array.isArray(o.scenes))return {err:'That isn’t a Script Desk link file.'};if(!o.scenes.length)return {err:'That file has no scenes in it.'};
   snap();const before=JSON.stringify(P);let r=applyScriptDesk(o,true);r.text=true;
   if(JSON.stringify(P).length>225000){P=JSON.parse(before);r=applyScriptDesk(o,false);r.text=false;}
-  normalize(P);fixView();changed();return r;}
+  normalize(P);fixView();changed();r.o=o;return r;}
 function openSDImport(){openModal(`<h3>Import from Script Desk</h3><div class="pSub">Each scene arrives with its heading and script pages, and each shot comes in linked to the lines it covers, in its setup. Importing again updates the same scenes and shots; anything you’ve drawn stays put.</div>
   ${ACCT_UID?`<div class="f"><label>Your scripts in Script Desk</label><div id="sdAcct" class="sdAcct"><div class="pSub">Loading your scripts…</div></div></div><div class="pSub" style="margin-top:12px"><b>Or from a file.</b> In Script Desk, choose Print &amp; Export → Send to the Shot Plot, then choose or paste what it gives you.</div>`:`<div class="pSub" style="margin:8px 0"><b>Signed in?</b> Sign in with your Clementine Films account to pick from the scripts you've saved in Script Desk. Or, in Script Desk, choose Print &amp; Export → Send to the Shot Plot and use the file here.</div>`}
   <div style="margin:10px 0"><button class="btn${ACCT_UID?'':' pri'}" id="sdPick">Choose the Script Desk file</button></div>
   <div class="f"><label>Or paste what you copied</label><textarea class="in" id="sdPaste" style="height:120px;font:11px var(--mono)" placeholder='{"kind":"scriptdesk-link", …}'></textarea></div>
   <div class="mFoot"><button class="btn" id="sdBack">Back</button><button class="btn pri" id="sdGo">Import pasted text</button></div>`);
-  const done=r=>{if(r.err){toast(r.err);return;}toast(`${r.scN} scene${r.scN===1?'':'s'} added, ${r.scU} updated · ${r.shN} shot${r.shN===1?'':'s'} added, ${r.shU} updated${r.text?'':' · script text left out: it would not fit in this project'}`);openShotList();setTimeout(fit,50);};
+  const done=r=>{if(r.err){toast(r.err);return;}toast(`${r.scN} scene${r.scN===1?'':'s'} added, ${r.scU} updated · ${r.shN} shot${r.shN===1?'':'s'} added, ${r.shU} updated${r.text?'':' · script text left out: it would not fit in this project'}`);if(r.chg&&r.chg.length){openSDChanges(r);return;}openShotList();setTimeout(fit,50);};
   if(ACCT_UID)sdListAccount(done);
   $('#sdBack').onclick=openShotList;$('#sdGo').onclick=()=>{const t=$('#sdPaste').value.trim();if(!t){toast('Paste the copied text first');return;}done(importScriptDesk(t));};
   $('#sdPick').onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{const file=f.files[0];if(!file)return;try{done(importScriptDesk(await file.text()));}catch(e){toast('That file could not be read');}};f.click();};}
@@ -2146,6 +2152,35 @@ function sdPickScenes(o,done){const has=x=>(x.setups||[]).length>0;const any=o.s
     const mb=$('#modalBox');mb.onchange=e=>{const c=e.target.closest('[data-si]');if(!c)return;const i=+c.dataset.si;c.checked?pick.add(i):pick.delete(i);$('#spGo').textContent=`Import ${pick.size} scene${pick.size===1?'':'s'}`;};
     mb.onclick=e=>{const b=e.target.closest('[data-sp]');if(b){pick.clear();o.scenes.forEach((x,i)=>{if(b.dataset.sp==='all'||(b.dataset.sp==='shots'&&has(x)))pick.add(i);});draw();return;}
       if(e.target.id==='spBack'){openSDImport();return;}if(e.target.id==='spGo'){if(!pick.size){toast('Choose at least one scene');return;}done(importScriptDesk(Object.assign({},o,{scenes:o.scenes.filter((x,i)=>pick.has(i))})));}};};
+  draw();}
+
+/* ---- after an import: what changed in Script Desk since the last one ---- */
+function sdFind(pred){let f=null;P.scenes.forEach(sc=>sc.setups.forEach(su=>su.shots.forEach(q=>{if(!f&&pred(q))f={sc,su,sh:q};})));return f;}
+function openSDChanges(r){const o=r.o;const all=o.scenes.flatMap(x=>(x.setups||[]).map(u=>({id:u.id,label:u.label,sc:x.num})));
+  const draw=()=>{const linked=new Set();P.scenes.forEach(sc=>sc.setups.forEach(su=>su.shots.forEach(q=>{if(q.sdId&&!q.sdFlag)linked.add(q.sdId);})));
+    const rows=r.chg.filter(c=>!c.done);const only=[];P.scenes.forEach(sc=>{if(!o.scenes.some(x=>String(x.num).toLowerCase()===String(sc.num).toLowerCase()))return;sc.setups.forEach(su=>su.shots.forEach(q=>{if(!q.sd&&!q.sdId&&(q.desc||q.notes||(q.items||[]).length))only.push(sc.num+' '+q.num);}));});
+    const line=(c,i)=>{if(c.kind==='flag'){const f=c.flag;const what=f.kind==='merged'?`merged into <b>${esc(f.to)}</b>${f.where?' in '+esc(f.where):''}`:f.kind==='cut'?`cut${f.where?' in '+esc(f.where):''}`:'no longer in Script Desk';
+        const opts=all.filter(a=>!linked.has(a.id)||a.id===f.toId);const tgt=f.kind==='merged'?all.find(a=>a.id===f.toId):null;const tgtFree=tgt&&!linked.has(tgt.id);
+        return `<div class="sdChg"><div><b>Shot ${esc(c.label)}</b> · Sc ${esc(c.sc)} · ${esc(c.setup)}<div class="pSub" style="margin:2px 0 0">${what}. The setup is kept as it is.${tgt&&!tgtFree?` ${esc(tgt.label)} is already linked to another shot here.`:''}</div></div><div class="sdChgB">${tgtFree?`<button class="btn sm pri" data-rl="${i}" data-to="${esc(tgt.id)}">Relink to ${esc(tgt.label)}</button>`:''}<select class="in" data-rls="${i}"><option value="">Relink to…</option>${opts.filter(a=>!tgtFree||a.id!==tgt.id).map(a=>`<option value="${esc(a.id)}">${esc(a.label)} · Sc ${esc(a.sc)}</option>`).join('')}</select><button class="btn sm" data-keep="${i}">Keep unlinked</button></div></div>`;}
+      if(c.kind==='renamed')return `<div class="sdChg"><div><b>${esc(c.from)}</b> is now <b>${esc(c.to)}</b> in Script Desk, so it’s renamed here too.</div><div class="sdChgB"><button class="btn sm" data-ok="${i}">OK</button></div></div>`;
+      if(c.kind==='diff')return `<div class="sdChg"><div>You call it <b>${esc(c.here)}</b> here; Script Desk calls it <b>${esc(c.sd)}</b>.</div><div class="sdChgB"><button class="btn sm" data-use="${i}">Use ${esc(c.sd)}</button><button class="btn sm" data-ok="${i}">Keep ${esc(c.here)}</button></div></div>`;
+      if(c.kind==='gone')return `<div class="sdChg"><div><b>${esc(c.label)}</b> · Sc ${esc(c.sc)} is in Script Desk, but you removed it here, so it wasn’t added back.</div><div class="sdChgB"><button class="btn sm" data-back="${i}">Add back</button><button class="btn sm" data-ok="${i}">Leave it out</button></div></div>`;return '';};
+    openModal(`<h3>Changed since your last import</h3><div class="pSub">${esc(o.title||'')}${o.draft?' · '+esc(o.draft):''}. Shots are matched by their link to Script Desk, not by name, so a shot you renumber here stays linked. Nothing here deletes a setup.</div>
+      ${rows.map(c=>line(c,r.chg.indexOf(c))).join('')||'<p>All sorted.</p>'}
+      ${only.length?`<div class="pSub" style="margin-top:12px"><b>Shot Plot only:</b> ${esc(only.join(', '))}. These were added here and stay as they are.</div>`:''}
+      <div class="mFoot"><button class="btn pri" id="sdChgDone">Done</button></div>`);
+    const mb=$('#modalBox');
+    const relink=(c,id)=>{const f=sdFind(q=>q.id===c.shId);const t=all.find(a=>a.id===id);if(!f||!t)return;snap();
+      P.scenes.forEach(sc=>sc.setups.forEach(su=>{su.shots=su.shots.filter(q=>!(q!==f.sh&&q.sdId===id&&q.sdNew&&!q.items.length&&!q.notes&&su.shots.length>1));}));
+      f.sh.sdId=id;f.sh.num=t.label;f.sh.sdLabel=t.label;f.sh.sd=1;delete f.sh.sdFlag;delete f.sh.sdUnlinked;c.done=1;changed();draw();};
+    mb.onchange=e=>{const s2=e.target.closest('[data-rls]');if(s2&&s2.value)relink(r.chg[+s2.dataset.rls],s2.value);};
+    mb.onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=r.chg[+(b.dataset.rl||b.dataset.keep||b.dataset.ok||b.dataset.use||b.dataset.back)];
+      if(b.id==='sdChgDone'){closeModal();openShotList();setTimeout(fit,50);return;}if(!c)return;
+      if(b.dataset.rl!=null){relink(c,b.dataset.to);return;}
+      if(b.dataset.keep!=null){const f=sdFind(q=>q.id===c.shId);if(f){snap();delete f.sh.sdId;delete f.sh.sdFlag;delete f.sh.sdLabel;f.sh.sd=0;f.sh.sdUnlinked=1;changed();}c.done=1;draw();return;}
+      if(b.dataset.use!=null){const f=sdFind(q=>q.id===c.shId);if(f){snap();f.sh.num=c.sd;changed();}c.done=1;draw();return;}
+      if(b.dataset.back!=null){P.sdKnown=(P.sdKnown||[]).filter(x=>x!==c.id);const r2=importScriptDesk(o);c.done=1;if(r2&&!r2.err)toast(`${c.label} added back`);draw();return;}
+      if(b.dataset.ok!=null){c.done=1;draw();}};};
   draw();}
 $('#bShotList').onclick=openShotList;
 
