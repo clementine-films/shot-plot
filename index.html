@@ -1822,8 +1822,11 @@ function changed(rebuildPanel=true,noSave){renderTree();if(typeof renderExBar===
 let DB=null,UID=null,cloudOK=false,saveTimer=null,saving=false,dirty=false,downloadsNS=null;
 /* ---- Clementine Films account (Firebase), shared with Script Desk: projects in users/{uid}/shotplot,
    images in users/{uid}/shotplot-img, My library in users/{uid}/shotplot-lib ---- */
-const ACCT_FB=!(window.claude&&window.claude.use)&&!!window.CFAccount;let ACCT_UID=null,acctStarted=false,DEMO_ID=null;
-const untouchedDemo=id=>id===DEMO_ID&&!undoStack.length;
+const ACCT_FB=!(window.claude&&window.claude.use)&&!!window.CFAccount;let ACCT_UID=null,acctStarted=false,DEMO_ID=null,LIST_OK=true,connectTry=0;
+const demoIds=()=>lsGet('lplot.demos')||{};
+// an example project counts as untouched only while its content is exactly as it was created
+function hashP(){const t=JSON.stringify(Object.assign({},P,{updated:0}));let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return String(h);}
+const untouchedDemo=id=>{const d=demoIds()[id];if(!d)return id===DEMO_ID&&!undoStack.length;return id!==projId||hashP()===d;};
 const CLOUD=()=>!!(ACCT_UID||(DB&&UID));
 const PCOL=()=>ACCT_UID?CFAccount.collection('shotplot'):DB.collection('data/users/'+UID);
 function CWAIT(p){p.catch(()=>{});return Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:'pending'}),10000))]);}
@@ -1846,16 +1849,22 @@ async function mylibSync(){if(!ACCT_UID)return;try{const col=CFAccount.collectio
     lsSet('lplot.libsync',ACCT_UID);}catch(e){}}
 // on signing in: move this browser's projects (and their images) into the account, then open the newest
 async function connectAccount(){setStat('busy','Syncing with your account…');
-  try{const loc=lsGet('lplot.projects')||{};const fresh=untouchedDemo(projId)||(!loc[projId]&&!undoStack.length);const list=await listProjects();const own=ownGet();let n=0;
+  try{const loc=lsGet('lplot.projects')||{};const fresh=untouchedDemo(projId)||(!loc[projId]&&!undoStack.length);const list=await listProjects();
+    // only move anything once the account has answered, so an old copy here can never replace a newer one there
+    if(!LIST_OK){if(connectTry<6){const wait=[5,10,20,30,60,120][connectTry++]*1000;setStat('busy','Couldn’t load your account’s projects yet · trying again');setTimeout(()=>{if(ACCT_UID)connectAccount();},wait);}else setStat('warn','Couldn’t reach your account. Saved in this browser; open Projects to try again.');return;}
+    const own=ownGet();let n=0;
     for(const p of list){if(p.where!=='browser'||!loc[p.id]||!p.json||untouchedDemo(p.id))continue;if(own[p.id]&&own[p.id]!==ACCT_UID)continue;
       try{await CWAIT(PCOL().doc(p.id).set({title:p.title||'Untitled',updated:p.updated||0,json:p.json}));}catch(e){if(!(e&&e.code==='pending'))continue;}
       own[p.id]=ACCT_UID;n++;await pushImages(p.json);}
     lsSet('lplot.owner',own);
+    if(n)setTimeout(()=>toast(`Moved ${n} project${n===1?'':'s'} from this browser into your account`),2600);
+    connectTry=0;const seenKey='lplot.seen.'+ACCT_UID;const firstHere=!lsGet(seenKey);lsSet(seenKey,1);
     const cur=list.find(p=>p.id===projId);
-    if(fresh){const pick=list.find(p=>p.json&&p.id!==projId&&(p.where==='account'||own[p.id]===ACCT_UID));if(pick){const old=projId;loadProject(pick.id,pick.json);if(DEMO_ID===old){const all=lsGet('lplot.projects')||{};delete all[old];lsSet('lplot.projects',all);DEMO_ID=null;}}}
+    if((fresh||firstHere)&&!dirty&&!undoStack.length){const pick=list.find(p=>p.json&&p.id!==projId&&!untouchedDemo(p.id));
+      if(pick&&(fresh||(pick.updated||0)>(P.updated||0))){const old=projId;loadProject(pick.id,pick.json);if(DEMO_ID===old){const all=lsGet('lplot.projects')||{};delete all[old];lsSet('lplot.projects',all);DEMO_ID=null;}
+        if(firstHere)setTimeout(()=>toast(`Opened “${pick.title||'Untitled'}”, your most recent project. The rest are under Projects.`),n?5200:600);}}
     else if(cur&&cur.where==='account'&&(cur.updated||0)>(P.updated||0)&&!undoStack.length&&!dirty)loadProject(cur.id,cur.json);
     await mylibSync();
-    if(n)setTimeout(()=>toast(`Moved ${n} project${n===1?'':'s'} from this browser into your account`),2600);
     if(!saving&&!dirty)setStat('ok','Saved to your account');}
   catch(e){setStat('warn',e&&e.code==='permission-denied'?CFAccount.friendly(e):'Couldn’t reach your account. Saved in this browser.');}}
 const stoOpen=()=>$('#modal').classList.contains('open')&&!!$('#modalBox [data-sto]');
@@ -1919,15 +1928,15 @@ function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}c
 function scheduleSave(){dirty=true;P.updated=Date.now();setStat('busy','Unsaved changes…');clearTimeout(saveTimer);saveTimer=setTimeout(doSave,1200);}
 async function doSave(){
   if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(doSave,800);return;}
-  saving=true;dirty=false;const json=JSON.stringify(P);
+  saving=true;dirty=false;const json=JSON.stringify(P);{const d=demoIds();if(projId===DEMO_ID&&!d[projId]&&!undoStack.length){d[projId]=hashP();lsSet('lplot.demos',d);}else if(d[projId]&&d[projId]!==hashP()){delete d[projId];lsSet('lplot.demos',d);if(projId===DEMO_ID)DEMO_ID=null;}}
   const all=lsGet('lplot.projects')||{};all[projId]={title:P.title,updated:P.updated,json};const localOK=lsSet('lplot.projects',all);lsSet('lplot.last',projId);
-  if(CLOUD()){try{if(json.length>(ACCT_UID?900000:240000))throw {code:'too_big'};await CWAIT(PCOL().doc(projId).set({title:P.title,updated:P.updated,json}));cloudOK=true;if(ACCT_UID)ownSet(projId);setStat('ok','Saved to your account');}
+  if(CLOUD()&&!(ACCT_UID&&untouchedDemo(projId))){try{if(json.length>(ACCT_UID?900000:240000))throw {code:'too_big'};await CWAIT(PCOL().doc(projId).set({title:P.title,updated:P.updated,json}));cloudOK=true;if(ACCT_UID)ownSet(projId);setStat('ok','Saved to your account');}
     catch(err){const c=err&&err.code;if(c==='pending'){setStat('busy','Saved on this device · syncs to your account when you’re online');}else setStat('warn',c==='permission-denied'?CFAccount.friendly(err):c==='too_big'?'Project too large for cloud save, so export a JSON backup':c==='quota_exceeded'?'Cloud storage full, so export a JSON backup':localOK?'Saved in this browser only':'Not saved, so export a JSON backup');if(c==='unavailable'){dirty=true;setTimeout(doSave,4000);}}}
   else setStat(localOK?'ok':'warn',localOK?'Saved in this browser':'Not saved, so export a JSON backup');
   saving=false;if(dirty){clearTimeout(saveTimer);saveTimer=setTimeout(doSave,800);}
 }
 async function listProjects(){const out={};const loc=lsGet('lplot.projects')||{};Object.entries(loc).forEach(([id,v])=>out[id]={id,title:v.title,updated:v.updated,json:v.json,where:'browser'});
-  if(CLOUD()){try{const snapq=await Promise.race([PCOL().get(),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),10000))]);snapq.docs.forEach(d=>{const v=d.data();if(!out[d.id]||(v.updated||0)>=(out[d.id].updated||0))out[d.id]={id:d.id,title:v.title,updated:v.updated,json:v.json,where:'account'};});}catch(e){}}
+  LIST_OK=true;if(CLOUD()){LIST_OK=false;try{const snapq=await Promise.race([PCOL().get(),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);LIST_OK=true;snapq.docs.forEach(d=>{const v=d.data();if(!out[d.id]||(v.updated||0)>=(out[d.id].updated||0))out[d.id]={id:d.id,title:v.title,updated:v.updated,json:v.json,where:'account'};});}catch(e){}}
   return Object.values(out).sort((a,b)=>(b.updated||0)-(a.updated||0));}
 function loadProject(id,json){try{P=normalize(JSON.parse(json));}catch(e){toast('Could not read that project');return;}projId=id;V.sceneId=V.setupId=V.shotId=null;V.sel=null;fixView();undoStack=[];redoStack=[];lsSet('lplot.last',id);changed(true,true);setTimeout(fit,30);setStat('ok',CLOUD()?'Saved to your account':'Saved in this browser');}
 function newProject(demo){P=demo?demoProject():normalize({v:1,title:'Untitled Production',scenes:[mkScene(1)]});projId='p'+rid();DEMO_ID=demo?projId:null;V.sceneId=V.setupId=V.shotId=null;V.sel=null;fixView();undoStack=[];redoStack=[];changed();setTimeout(fit,30);}
@@ -1957,10 +1966,11 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.clos
 function confirmBox(title,body,fn){openModal(`<h3>${esc(title)}</h3><div style="color:var(--sub)">${esc(body)}</div><div class="mFoot"><button class="btn" data-close>Cancel</button><button class="btn pri" id="mOK" style="background:var(--red);border-color:var(--red);color:#fff">Delete</button></div>`);$('#mOK').onclick=()=>{closeModal();fn();};}
 function showText(title,t){openModal(`<h3>${esc(title)}</h3><textarea class="in" style="height:300px;font:12px var(--mono)">${esc(t)}</textarea><div class="mFoot"><button class="btn" data-close>Close</button></div>`);}
 $('#bProjects').onclick=async()=>{openModal('<h3>Projects</h3><div class="empty">Loading…</div>');const list=await listProjects();
-  openModal(`<h3>Projects</h3><div class="pSub">${ACCT_UID?'Saved to your Clementine Films account, so they open in any browser where you sign in.':DB?'Saved to your Claude account, so they appear wherever you open this page signed in.':'Saved in this browser only. Sign in from the top bar to keep them in your account.'}</div>${list.map(p=>`<div class="projRow ${p.id===projId?'cur':''}"><div><b>${esc(p.title)}</b><small>${p.updated?new Date(p.updated).toLocaleString():''}</small></div>${p.id===projId?'<span style="font-size:11px;color:var(--amber)">open</span>':`<button class="btn sm" data-open="${p.id}">Open</button><button class="btn sm danger" data-delp="${p.id}">Delete</button>`}</div>`).join('')}
+  openModal(`<h3>Projects</h3>${ACCT_UID&&!LIST_OK?'<div class="stoBox"><p class="acErr" style="margin:0 0 6px!important">Couldn’t reach your account just now, so this list only shows the projects saved in this browser.</p><button class="btn sm" id="mRetry">Try again</button></div>':''}<div class="pSub">${ACCT_UID?(LIST_OK?list.filter(p=>p.where==='account').length+' in your Clementine Films account. ':'')+'Saved to your account, so they open in any browser where you sign in.':DB?'Saved to your Claude account, so they appear wherever you open this page signed in.':'Saved in this browser only. Sign in from the top bar to keep them in your account.'}</div>${list.map(p=>`<div class="projRow ${p.id===projId?'cur':''}"><div><b>${esc(p.title)}</b><small>${p.updated?new Date(p.updated).toLocaleString():''}</small></div>${p.id===projId?'<span style="font-size:11px;color:var(--amber)">open</span>':`<button class="btn sm" data-open="${p.id}">Open</button><button class="btn sm danger" data-delp="${p.id}">Delete</button>`}</div>`).join('')}
   <div class="mFoot" style="justify-content:space-between"><div style="display:flex;gap:6px"><button class="btn" id="mNew">New blank project</button><button class="btn" id="mDemo">New example project</button></div><button class="btn" data-close>Close</button></div>`);
   $('#modalBox').onclick=async e=>{const o=e.target.closest('[data-open]');if(o){const p=list.find(x=>x.id===o.dataset.open);if(p){clearTimeout(saveTimer);if(dirty)await doSave();loadProject(p.id,p.json);closeModal();}}
     const d=e.target.closest('[data-delp]');if(d){const id=d.dataset.delp;const all=lsGet('lplot.projects')||{};delete all[id];lsSet('lplot.projects',all);if(CLOUD()){try{await PCOL().doc(id).delete();}catch(err){}}d.closest('.projRow').remove();toast('Project deleted');}
+    if(e.target.id==='mRetry'){$('#bProjects').click();return;}
     if(e.target.id==='mNew'){if(dirty)await doSave();newProject(false);closeModal();}
     if(e.target.id==='mDemo'){if(dirty)await doSave();newProject(true);closeModal();}};
 };
