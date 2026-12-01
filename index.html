@@ -6,6 +6,8 @@
 <title>Clementine Films · Shot Plot</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f7f8fa">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -402,6 +404,8 @@ body.narrow #left{left:0} body.narrow #right{right:0}
 .finBox>select{width:100%}
 .finDet{margin:0}
 .finDet .hf{width:calc(50% - 4px)}
+.sdAcct{display:grid;gap:6px;max-height:260px;overflow:auto}.sdRow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;color:var(--ink)}.sdRow:hover{border-color:var(--accent)}.sdRow[disabled]{cursor:default;opacity:.75}.sdRow span{grid-column:1;font-size:12px}.sdRow small{grid-row:1;grid-column:2;font-size:11.5px}
+.sdScenes{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px}.sdSc{display:grid;grid-template-columns:auto 44px 1fr auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink);cursor:pointer}.sdSc span{font-family:var(--mono,monospace);font-size:12px}.sdSc small{font-size:11.5px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -2095,23 +2099,49 @@ function applyScriptDesk(o,withText){const IE={'INT':'INT.','EXT':'EXT.','INT/EX
     const own=fresh||sc.sd;if(x.ie&&IE[x.ie]&&(own||sc.loc==='LOCATION'))sc.ie=IE[x.ie];if(x.loc&&(own||sc.loc==='LOCATION'))sc.loc=x.loc;if(x.tod&&own)sc.tod=x.tod;if(x.syn&&(!sc.desc||sc.sdDesc===sc.desc)){sc.desc=x.syn;sc.sdDesc=x.syn;}
     const text=withText&&typeof x.text==='string'?x.text:null;if(text!=null&&(!sc.script||sc.sdH===sdHash(sc.script))){sc.script=text;sc.sdH=sdHash(text);}sc.sd=1;
     (x.setups||[]).forEach(u=>{const sn=String(u.label||'').trim();if(!sn)return;let sh=null;sc.setups.forEach(su=>su.shots.forEach(q=>{if(String(q.num).toLowerCase()===sn.toLowerCase())sh=q;}));
-      if(!sh){const su=sc.setups[0];sh=su.shots.find(q=>!q.desc&&!q.items.length&&!q.notes&&!(q.cover||[]).length&&!q.sd);if(sh)sh.num=sn;else{sh=mkShot(sn);su.shots.push(sh);seedShot(su,sh);}shN++;}else shU++;
+      if(!sh){const su=sdSetup(sc,u.grp);sh=su.shots.find(q=>!q.desc&&!q.items.length&&!q.notes&&!(q.cover||[]).length&&!q.sd);if(sh)sh.num=sn;else{sh=mkShot(sn);su.shots.push(sh);seedShot(su,sh);}shN++;}else shU++;
       sh.sd=1;if(u.desc&&(!sh.desc||sh.sdDesc===sh.desc)){sh.desc=u.desc;sh.sdDesc=u.desc;const low=u.desc.toLowerCase();const z=SIZES.find(k=>low===k.toLowerCase()||low.startsWith(k.toLowerCase()+' ')||low.startsWith(k.toLowerCase()+','));if(z)sh.size=z;}
       if(u.shot)sh.status='Shot';
+      const sz=sdSize(u);if(sz&&(sh.sdSz===undefined?!sh.items.length||sh.size==='MS':sh.sdSz===sh.size)){sh.size=sz;sh.sdSz=sz;}
+      const an=ANGLES.find(a=>a.toLowerCase()===String(u.ang||'').toLowerCase());if(an&&(sh.sdAng===undefined||sh.sdAng===sh.angle)){sh.angle=an;sh.sdAng=an;}
+      const mv=sdMove(u.mv);if(mv&&(sh.sdMv===undefined||sh.sdMv===sh.move)){sh.move=mv;sh.sdMv=mv;}
+      if(u.lens&&!/\bmm\b|lens/i.test(sh.notes||'')){sh.notes=((sh.notes||'')+(sh.notes?'\n':'')+'Lens: '+u.lens).trim();}
       if(text!=null&&sc.script===text&&u.e>u.s&&u.e<=text.length){sh.cover=[{s:u.s,e:u.e,t:text.slice(u.s,u.e)}];linked++;}});});
   if(o.credit){P.credits=P.credits||{};const m=/Directed by ([^·•|]+)/i.exec(o.credit);if(m&&!P.credits.director)P.credits.director=m[1].trim();}return {scN,scU,shN,shU,linked};}
+// Script Desk setup 1, 2, 3 → Setup A, B, C here
+function sdSetup(sc,grp){if(!grp)return sc.setups[0];const name='Setup '+(grp<=26?String.fromCharCode(64+grp):grp);let su=sc.setups.find(x=>x.name===name);if(su)return su;if(grp===1&&sc.setups[0]&&/^Setup A$/.test(sc.setups[0].name))return sc.setups[0];su=mkSetup(name);sc.setups.push(su);return su;}
+function sdSize(u){const map={'2-shot':'2-Shot'};const z=map[String(u.sz||'').toLowerCase()]||SIZES.find(k=>k.toLowerCase()===String(u.sz||'').toLowerCase());if(z)return z;if(String(u.ang||'')==='OTS')return 'OTS';return null;}
+function sdMove(m){const t=String(m||'').toLowerCase();if(!t)return null;if(t==='dolly')return 'Dolly / track';if(t==='gimbal')return 'Steadicam / gimbal';return MOVES.find(x=>x.toLowerCase()===t)||null;}
 function importScriptDesk(raw){let o;try{o=typeof raw==='string'?JSON.parse(raw):raw;}catch(e){return {err:'That text isn’t a Script Desk file. In Script Desk, use More → Send to the Shot Plot, then paste or choose what it gives you.'};}
   if(!o||o.kind!=='scriptdesk-link'||!Array.isArray(o.scenes))return {err:'That isn’t a Script Desk link file.'};if(!o.scenes.length)return {err:'That file has no scenes in it.'};
   snap();const before=JSON.stringify(P);let r=applyScriptDesk(o,true);r.text=true;
   if(JSON.stringify(P).length>225000){P=JSON.parse(before);r=applyScriptDesk(o,false);r.text=false;}
   normalize(P);fixView();changed();return r;}
-function openSDImport(){openModal(`<h3>Import from Script Desk</h3><div class="pSub">In Script Desk, choose <b>More → Send to the Shot Plot</b>, then download the file or copy it. Each scene arrives with its heading and script pages, and each setup becomes a shot linked to the lines it covers. Importing again updates the same scenes and shots; anything you’ve drawn stays put.</div>
-  <div style="margin:10px 0"><button class="btn pri" id="sdPick">Choose the Script Desk file</button></div>
+function openSDImport(){openModal(`<h3>Import from Script Desk</h3><div class="pSub">Each scene arrives with its heading and script pages, and each shot comes in linked to the lines it covers, in its setup. Importing again updates the same scenes and shots; anything you’ve drawn stays put.</div>
+  ${ACCT_UID?`<div class="f"><label>Your scripts in Script Desk</label><div id="sdAcct" class="sdAcct"><div class="pSub">Loading your scripts…</div></div></div><div class="pSub" style="margin-top:12px"><b>Or from a file.</b> In Script Desk, choose Print &amp; Export → Send to the Shot Plot, then choose or paste what it gives you.</div>`:`<div class="pSub" style="margin:8px 0"><b>Signed in?</b> Sign in with your Clementine Films account to pick from the scripts you've saved in Script Desk. Or, in Script Desk, choose Print &amp; Export → Send to the Shot Plot and use the file here.</div>`}
+  <div style="margin:10px 0"><button class="btn${ACCT_UID?'':' pri'}" id="sdPick">Choose the Script Desk file</button></div>
   <div class="f"><label>Or paste what you copied</label><textarea class="in" id="sdPaste" style="height:120px;font:11px var(--mono)" placeholder='{"kind":"scriptdesk-link", …}'></textarea></div>
   <div class="mFoot"><button class="btn" id="sdBack">Back</button><button class="btn pri" id="sdGo">Import pasted text</button></div>`);
   const done=r=>{if(r.err){toast(r.err);return;}toast(`${r.scN} scene${r.scN===1?'':'s'} added, ${r.scU} updated · ${r.shN} shot${r.shN===1?'':'s'} added, ${r.shU} updated${r.text?'':' · script text left out: it would not fit in this project'}`);openShotList();setTimeout(fit,50);};
+  if(ACCT_UID)sdListAccount(done);
   $('#sdBack').onclick=openShotList;$('#sdGo').onclick=()=>{const t=$('#sdPaste').value.trim();if(!t){toast('Paste the copied text first');return;}done(importScriptDesk(t));};
   $('#sdPick').onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{const file=f.files[0];if(!file)return;try{done(importScriptDesk(await file.text()));}catch(e){toast('That file could not be read');}};f.click();};}
+
+async function sdListAccount(done){const host=$('#sdAcct');if(!host)return;let col;try{col=CFAccount.collection('scriptdesk');}catch(e){host.innerHTML='<div class="pSub">Couldn’t reach your account.</div>';return;}
+  let ms=[],ls={};try{const [a,b]=await Promise.all([col.where('kind','==','m').get(),col.where('kind','==','lm').get()]);ms=a.docs.map(d=>Object.assign({id:d.id.replace(/^m_/,'')},d.data()));b.docs.forEach(d=>ls[d.id.replace(/^l_/,'')]=d.data());}catch(e){if(!$('#sdAcct'))return;host.innerHTML='<div class="pSub">Couldn’t load your scripts. Check your connection and try again.</div>';return;}
+  if(!$('#sdAcct'))return;ms.sort((a,b)=>(b.updated||0)-(a.updated||0));
+  host.innerHTML=ms.length?ms.map(m=>{const l=ls[m.id];return `<button class="sdRow" data-sdid="${esc(m.id)}" ${l?'':'disabled'}><b>${esc(m.title||'Untitled')}</b><span>${l?`${l.scenes} scene${l.scenes===1?'':'s'} · ${l.shots} shot${l.shots===1?'':'s'}`:'Open it once in Script Desk to share it here'}</span><small>${m.updated?new Date(m.updated).toLocaleDateString():''}</small></button>`;}).join(''):'<div class="pSub">No scripts in your account yet. Import one in Script Desk while signed in.</div>';
+  host.onclick=async e=>{const b=e.target.closest('[data-sdid]');if(!b||b.disabled)return;const id=b.dataset.sdid;b.querySelector('span').textContent='Loading…';
+    try{const lm=await col.doc('l_'+id).get();const n=lm.exists?lm.data().n||0:0;let str='';for(let k=0;k<n;k++){const c=await col.doc('l_'+id+'_'+k).get();if(!c.exists)throw 0;str+=c.data().json;}sdPickScenes(JSON.parse(str),done);}catch(err){toast('That script couldn’t be loaded. Open it in Script Desk, then try again.');openSDImport();}};}
+function sdPickScenes(o,done){const has=x=>(x.setups||[]).length>0;const any=o.scenes.some(has);const pick=new Set(o.scenes.map((x,i)=>i).filter(i=>any?has(o.scenes[i]):false));
+  const draw=()=>{openModal(`<h3>${esc(o.title||'Script')}${o.draft?' · '+esc(o.draft):''}</h3><div class="pSub">Choose the scenes to bring in. Scenes you've already imported are updated, not duplicated.</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${any?'<button class="btn sm" data-sp="shots">Scenes with shots</button>':''}<button class="btn sm" data-sp="all">All</button><button class="btn sm" data-sp="none">None</button></div>
+    <div class="sdScenes">${o.scenes.map((x,i)=>`<label class="sdSc"><input type="checkbox" data-si="${i}" ${pick.has(i)?'checked':''}><b>${esc(x.num)}</b><span>${esc(x.slug||((x.ie||'')+' '+(x.loc||'')))}</span><small>${esc(x.pages||'')}${has(x)?` · ${x.setups.length} shot${x.setups.length===1?'':'s'}`:''}</small></label>`).join('')}</div>
+    <div class="mFoot"><button class="btn" id="spBack">Back</button><button class="btn pri" id="spGo">Import ${pick.size} scene${pick.size===1?'':'s'}</button></div>`);
+    const mb=$('#modalBox');mb.onchange=e=>{const c=e.target.closest('[data-si]');if(!c)return;const i=+c.dataset.si;c.checked?pick.add(i):pick.delete(i);$('#spGo').textContent=`Import ${pick.size} scene${pick.size===1?'':'s'}`;};
+    mb.onclick=e=>{const b=e.target.closest('[data-sp]');if(b){pick.clear();o.scenes.forEach((x,i)=>{if(b.dataset.sp==='all'||(b.dataset.sp==='shots'&&has(x)))pick.add(i);});draw();return;}
+      if(e.target.id==='spBack'){openSDImport();return;}if(e.target.id==='spGo'){if(!pick.size){toast('Choose at least one scene');return;}done(importScriptDesk(Object.assign({},o,{scenes:o.scenes.filter((x,i)=>pick.has(i))})));}};};
+  draw();}
 $('#bShotList').onclick=openShotList;
 
 /* extra panel actions (shared by the side panel and the quick bar) */
@@ -7884,6 +7914,7 @@ window.addEventListener('resize',resize);
 renderTools();renderLib();updHint();
 boot().then(()=>{resize();fit();});
 resize();
+if('serviceWorker' in navigator&&!(window.claude&&window.claude.use)&&/^(https:|http:\/\/localhost)/.test(location.href))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
 </html>
