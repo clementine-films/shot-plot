@@ -8296,6 +8296,22 @@ function spWmBox(){const c=spWmCfg(),lock=SPJ.id&&!SPCAN.edit;return `<div class
     mb.querySelector('.wmBox').addEventListener('change',e=>{e.stopPropagation();const c=lsGet('sdesk.wm')||{};c.seal=$('#spWmSeal').value;c.bw=$('#spWmBw').checked;if(!(SPJ.id&&!SPCAN.edit))c.prep=$('#spWmPrep').checked;
       const nm=$('#spWmName');if(nm){if(SPJ.id)lsSet('sdesk.wm.name.'+SPJ.id,nm.value);else c.name=nm.value;}lsSet('sdesk.wm',c);},true);}
   return r;};}
+/* ---- File names: TITLE_What_YYYY-MM-DD(_INITIALS) ---- */
+function spFnDate(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function spFnClean(t){return String(t||'').replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,' ').trim();}
+function spFileName(name){if(/_\d{4}-\d{2}-\d{2}/.test(name))return name;const T=spFnClean(P.title).toUpperCase()||'UNTITLED',D=spFnDate(),s=slug(P.title);const J=(...p)=>p.filter(Boolean).join('_');let m;
+  if(name===s+'.lightplot.json')return J(T,'Plan',D)+'.lightplot.json';
+  if(name==='shot-list-'+s+'.csv')return J(T,'Shot List',D)+'.csv';
+  if(name==='gear-'+s+'.csv')return J(T,'Gear',D)+'.csv';
+  if((m=/^gear-scene-(.+)\.csv$/.exec(name))){const sc=P.scenes.find(x=>slug(x.num)===m[1]);return J(T,`Sc ${sc?sc.num:m[1]} Gear`,D)+'.csv';}
+  if(name.startsWith(s)&&name.endsWith('.pdf')){const X=xo();const day=X.scope==='day'?(dayById(X.dayId)||{}).name||'':'';const dm=/day\s*(\d+)/i.exec(day);
+    const what=X.scope==='project'?'Full Shot Sheets':X.scope==='day'?(dm?'D'+dm[1]:spFnClean(day)||'Day'):X.scope==='pick'?'Selected Shots':X.scope==='setup'?`Sc ${scene().num} ${spFnClean(setup().name)}`:X.scope==='shot'?`Sc ${scene().num} Shot ${shot().num}`:`Sc ${scene().num}`;
+    const c=spWmCfg(),who=spWmName();const ini=c.prep&&X.contents&&who?who.split(/\s+/).map(w=>(w.match(/[A-Za-z]/)||[''])[0]).join('').toUpperCase():'';return J(T,what,D,ini)+'.pdf';}
+  if((m=/^.+_sc(.+?)_shot-(.+?)(_continued)?\.(png|svg)$/.exec(name))){let sc=null,sh=null;P.scenes.forEach(x=>{if(slug(x.num)===m[1])x.setups.forEach(u=>u.shots.forEach(h=>{if(slug(h.num)===m[2]){sc=x;sh=h;}}));});
+    return J(T,`Sc ${sc?sc.num:m[1]} Shot ${sh?sh.num:m[2]}${m[3]?' cont':''}`,D)+'.'+m[4];}
+  return name;}
+{const _so=saveOut;saveOut=function(name,blob){try{name=spFileName(name);}catch(e){console.error(e);}return _so.call(this,name,blob);};}
+{const _sf=saveFile;saveFile=function(name,data){try{name=spFileName(name);}catch(e){console.error(e);}return _sf.call(this,name,data);};}
 
 (SHARE_ID?bootShare():boot()).then(()=>{resize();fit();});
 resize();
