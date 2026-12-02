@@ -408,6 +408,28 @@ body.narrow #left{left:0} body.narrow #right{right:0}
 .sdScenes{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px}.sdSc{display:grid;grid-template-columns:auto 44px 1fr auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink);cursor:pointer}.sdSc span{font-family:var(--mono,monospace);font-size:12px}.sdSc small{font-size:11.5px;white-space:nowrap}
 body.shareView #tools,body.shareView .toolbar{pointer-events:auto}#shareBar{display:flex;align-items:center;gap:12px;flex:1;min-width:0}#shareBar .shBrand{font:italic 500 15px/1 'EB Garamond',serif;color:var(--amber,#bd5103);white-space:nowrap}#shareBar .shMid{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}#shareBar .shSub{margin-left:8px;font-size:12.5px}.shRow{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px;margin:5px 0}.shWho{display:flex;flex-direction:column;min-width:0}.shBtns{display:flex;gap:5px;flex-shrink:0}.shOff{font-size:11.5px;font-weight:700;color:#c92a2a}
 .sdChg{display:flex;gap:12px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:10px 0}.sdChgB{display:flex;gap:6px;align-items:center;flex-shrink:0}.sdChgB select.in{width:150px;padding:3px 6px}
+
+#spTeam{font-size:11px;border:1px solid var(--line);border-radius:10px;padding:2px 8px;margin-left:6px;white-space:nowrap}
+#spChg{margin-left:6px;border-color:#e8590c!important;color:#e8590c}
+.pcN{display:inline-block;margin-left:5px;background:#e8590c;color:#fff;border-radius:8px;padding:0 6px;font-size:10.5px;font-weight:700;line-height:16px;vertical-align:1px}
+.pcWrap{padding:2px 0}.pcHead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}.pcHead b{font-size:15px}.pcHead span{font-size:12px}
+.pcCompose{border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:12px}.pcCompose textarea{width:100%;resize:vertical}
+.pcRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px}.pcRow select.in{width:auto;max-width:170px;padding:3px 6px;margin-left:4px}
+.pcT{border:1px solid var(--line);border-left:3px solid #e8590c;border-radius:8px;padding:9px 11px;margin-bottom:10px}.pcT.res{border-left-color:var(--line);opacity:.8}.pcT.flash{animation:pcf 1.2s}
+@keyframes pcf{0%,60%{box-shadow:0 0 0 3px #e8590c88}100%{box-shadow:none}}
+.pcBy{display:flex;gap:4px;align-items:baseline;font-size:12px;margin-bottom:3px}.pcBy span{margin-left:auto;font-size:11px}
+.pcX{border:0;background:none;color:inherit;cursor:pointer;font-size:12px;padding:0 0 0 6px}
+.pcRe{font-size:11.5px;margin-bottom:4px}.pcRe u{color:#e8590c;text-decoration:none;border-bottom:1px dashed #e8590c;cursor:pointer}
+.pcX2{font-size:13px;line-height:1.45;margin-bottom:6px;white-space:pre-wrap}.pcResd{font-size:12px}.pcResd u{cursor:pointer}
+.pcRep{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}.pcRb{display:flex;gap:6px;align-items:center}.pcRb .in{flex:1;padding:4px 8px;font-size:12px}
+#spPins{position:absolute;inset:0;pointer-events:none;z-index:4}.spPin{position:absolute;pointer-events:auto;width:22px;height:22px;border:0;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#e8590c;color:#fff;font:700 11px sans-serif;cursor:pointer;box-shadow:0 1px 4px #0008;padding:0}
+.shotChip.prop{border-style:dashed!important;border-color:#e8590c!important}
+.spH{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.spPair{max-height:55vh;overflow:auto}.spPr{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:8px 0}.spPr select.in{width:240px;flex:none}
+body.spRo #libWrap,body.spRo #tools,body.spRo .addMini{display:none!important}
+#spChg[hidden],#spTeam[hidden]{display:none!important}.rtab{white-space:nowrap}
+/* no gray text in the comments panel */
+.pcWrap,.pcWrap .pSub,.pcWrap small,.pcWrap .pcRow,.pcWrap .pcResd,.pcWrap .empty,.spPair small,.pcWrap label{color:var(--text)!important}
 </style>
 </head>
 <body>
@@ -528,7 +550,7 @@ body.shareView #tools,body.shareView .toolbar{pointer-events:auto}#shareBar{disp
 <div id="toast"></div>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 
-<script src="cf-account.js"></script>
+<script src="cf-account.js?v=6"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -2500,7 +2522,7 @@ function dollySettle(){let msg='';const sel=new Set(selIds());activeItems().forE
 /* ============================================================
    Images kept apart from the project file: floor plans and storyboard frames
    ============================================================ */
-const IMG={};const IMGCOL=()=>ACCT_UID?CFAccount.collection('shotplot-img'):DB.collection('data/users/'+UID+'/media/img');
+const IMG={};const IMGCOL=()=>(window.SPJ&&SPJ.id)?CFAccount.db().collection('projects/'+SPJ.id+'/img'):ACCT_UID?CFAccount.collection('shotplot-img'):DB.collection('data/users/'+UID+'/media/img');
 function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open('lplot',1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('img');}catch(e){}};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch(e){res(null);}});}
 async function imgPut(key,data){IMG[key]=data;let local=false;const d=await idbOpen();if(d){try{await new Promise((res,rej)=>{const t=d.transaction('img','readwrite');t.objectStore('img').put(data,key);t.oncomplete=res;t.onerror=rej;});local=true;}catch(e){}}
   if(CLOUD()){try{await CWAIT(IMGCOL().doc(key).set({data}));return 'account';}catch(e){if(e&&e.code==='pending')return 'account';}}return local?'browser':'memory';}
@@ -7997,6 +8019,197 @@ async function bootShare(){document.body.classList.add('shareView');
   P=normalize(d.p);P.example=false;P.demo=false;projId='share-'+SHARE_ID;DEMO_ID=null;V.sceneId=V.setupId=V.shotId=null;V.sel=null;fixView();undoStack=[];redoStack=[];changed(true,true);setTimeout(fit,30);
   bar.querySelector('.shMid').innerHTML=`<b>${esc(P.title||'Untitled')}</b><span class="shSub">${m.for?'Shared for '+esc(m.for):'Read-only'}${m.by?' by '+esc(m.by):''} · changes here aren’t saved</span>`;
   setStat('ok','Read-only copy');const eb=document.createElement('button');eb.className='btn pri';eb.textContent='Print & export';eb.onclick=()=>openExport();bar.appendChild(eb);document.title=(P.title||'Plan')+' · Shot Plot';}
+
+/* ============================================================
+   Team projects in Shot Plot: the project's shots come live from Script Desk,
+   setups, plots and comments are shared, shot changes made here go to Script Desk.
+   projects/{p}/plot/{meta|sc_|su_|sh_|it_}  one record per scene, setup, shot and item
+   projects/{p}/img/{key}  projects/{p}/pc/{id} comments  projects/{p}/props/{id} proposed shot changes
+   projects/{p}/drafts/{cur}/lk/link  the current draft's scenes and shots, written by Script Desk
+   ============================================================ */
+window.SPJ={id:null,doc:null,did:null,link:null,linkJ:'',docs:new Map(),last:new Map(),unsub:[],loading:false,pushing:false,again:false,pc:[],props:[],chg:null};
+const spDB=()=>CFAccount.db();
+const spP=()=>'projects/'+SPJ.id;
+const spMe=()=>SPJ.doc&&SPJ.doc.members?SPJ.doc.members[ACCT_UID]||null:null;
+const spOwner=()=>!!(SPJ.doc&&(SPJ.doc.owners||[]).includes(ACCT_UID));
+const spRole=()=>!SPJ.id?'o':spOwner()?'o':((spMe()||{}).sp||'n');
+const sdRoleSP=()=>spOwner()?'o':((spMe()||{}).sd||'v');
+const SPCAN={get edit(){return ['o','e'].includes(spRole());},get comment(){return ['o','e','c'].includes(spRole());},get both(){return SPCAN.edit&&['o','e'].includes(sdRoleSP());}};
+const spName=()=>{const m=spMe();const u=CFAccount.user();return (m&&m.name)||(u&&(u.displayName||u.email))||'Someone';};
+const spCrew=u=>((SPJ.doc&&SPJ.doc.members&&SPJ.doc.members[u])||{}).title||'';
+const spWho=(u,fb)=>((SPJ.doc&&SPJ.doc.members&&SPJ.doc.members[u])||{}).name||fb||'Someone';
+const spAgo=t=>{if(!t)return '';const m=Math.round((Date.now()-t)/6e4);return m<1?'now':m<60?m+'m':m<1440?Math.round(m/60)+'h':new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});};
+async function spGet(path){const s=await spDB().doc(path).get();return s.exists?s.data():null;}
+async function spGetAll(path){const q=await spDB().collection(path).get();return q.docs.map(d=>[path+'/'+d.id,d.data()]);}
+const spDec=v=>{if(v&&typeof v.j==='string'){try{return JSON.parse(v.j);}catch(e){}}return v;};
+
+/* ---- the plan <-> records ---- */
+function spFlat(p){const m=new Map(),B=spP()+'/plot/';const meta=Object.assign({},p);delete meta.scenes;delete meta.updated;m.set(B+'meta',meta);
+  p.scenes.forEach((sc,i)=>{const s=Object.assign({},sc);delete s.setups;s.o=i;m.set(B+'sc_'+sc.id,s);
+    sc.setups.forEach((su,k)=>{const u=Object.assign({},su);delete u.items;delete u.shots;u.o=k;u.par=sc.id;m.set(B+'su_'+su.id,u);
+      su.items.forEach((it,n)=>m.set(B+'it_'+su.id+'_'+it.id,Object.assign({},it,{o:n,par:su.id})));
+      su.shots.forEach((sh,n)=>{const h=Object.assign({},sh);delete h.items;h.o=n;h.par=su.id;m.set(B+'sh_'+sh.id,h);(sh.items||[]).forEach((it,q)=>m.set(B+'it_'+sh.id+'_'+it.id,Object.assign({},it,{o:q,par:sh.id})));});});});
+  return m;}
+function spBuild(M){const B=spP()+'/plot/';const p=Object.assign({v:1,title:(SPJ.doc&&SPJ.doc.title)||'Untitled'},M.get(B+'meta')||{});p.scenes=[];const sc=[],su={},sh={},it={};
+  for(const [k,v] of M){if(!k.startsWith(B)||!v)continue;const n=k.slice(B.length);if(n.startsWith('sc_'))sc.push(v);else if(n.startsWith('su_'))(su[v.par]=su[v.par]||[]).push(v);else if(n.startsWith('sh_'))(sh[v.par]=sh[v.par]||[]).push(v);else if(n.startsWith('it_'))(it[v.par]=it[v.par]||[]).push(v);}
+  const strip=o=>{const x=Object.assign({},o);delete x.o;delete x.par;return x;};const ord=a=>(a||[]).slice().sort((a,b)=>a.o-b.o);
+  p.scenes=ord(sc).map(s=>{const c=strip(s);c.setups=ord(su[s.id]).map(u=>{const x=strip(u);x.items=ord(it[u.id]).map(strip);x.shots=ord(sh[u.id]).map(h=>{const y=strip(h);y.items=ord(it[h.id]).map(strip);return y;});return x;});return c;});
+  return p;}
+function spIds(){const s=new Set();(P.scenes||[]).forEach(sc=>{s.add(sc.id);sc.setups.forEach(su=>{s.add(su.id);su.shots.forEach(h=>s.add(h.id));});});return s;}
+// records made from Script Desk get the same ids on every computer, so two people never create the same shot twice
+function spFixIds(before){(P.scenes||[]).forEach(sc=>{if(!before.has(sc.id))sc.id='c'+String(sc.num).replace(/[^\w]/g,'_');
+  sc.setups.forEach(su=>{const isNew=!before.has(su.id);if(isNew){su.id='g'+sc.id+'_'+String(su.name).replace(/[^\w]/g,'_');su.items.forEach((x,k)=>x.id=su.id+'_'+k);}
+    su.shots.forEach(h=>{if(!before.has(h.id)&&h.sdId){h.id='h'+h.sdId;(h.items||[]).forEach((x,k)=>x.id=h.id+'_'+k);}delete h.sdNew;});});});}
+function spApplyLink(){if(!SPJ.link||!SPCAN.edit)return null;const before=spIds();let r=null;try{r=applyScriptDesk(SPJ.link,false);}catch(e){console.error(e);return null;}spFixIds(before);normalize(P);return r;}
+
+/* ---- saving ---- */
+async function spPush(){if(!SPJ.id||SPJ.loading)return true;if(SPJ.pushing){SPJ.again=true;return true;}SPJ.pushing=true;
+  try{if(SPCAN.edit)await spProposals();const want=spFlat(P);const ops=[];let blocked=false;
+    for(const [p,o] of want){const j=JSON.stringify(o);if(SPJ.last.get(p)===j)continue;if(SPCAN.edit)ops.push(['set',p,j]);else blocked=true;}
+    for(const p of [...SPJ.last.keys()])if(!want.has(p)){if(SPCAN.edit)ops.push(['del',p]);else blocked=true;}
+    for(let i=0;i<ops.length;i+=400){const b=spDB().batch();ops.slice(i,i+400).forEach(op=>{const ref=spDB().doc(op[1]);if(op[0]==='set')b.set(ref,{j:op[2]});else b.delete(ref);});const c=b.commit();ops.slice(i,i+400).forEach(op=>{if(op[0]==='set')SPJ.last.set(op[1],op[2]);else SPJ.last.delete(op[1]);});await CWAIT(c);}
+    const later=SPJ.later||[];SPJ.later=[];for(const [sc,sh] of later){try{await spDirect('add',sc,sh);}catch(e){console.error(e);delete sh.sdId;delete sh.sdLabel;sh.sd=0;sh.propNew=true;SPJ.again=true;}}
+    if(blocked){if(Date.now()-(SPJ.warned||0)>8000){SPJ.warned=Date.now();toast(SPCAN.comment?'You can comment on this plan, but not change it.':'You can look at this plan but not change it.');}spRebuild();}
+    return true;}
+  finally{SPJ.pushing=false;if(SPJ.again){SPJ.again=false;setTimeout(()=>spPush().catch(()=>{}),60);}}}
+function spRebuild(){const keep={sc:V.sceneId,su:V.setupId,sh:V.shotId};P=normalize(spBuild(SPJ.docs));V.sceneId=keep.sc;V.setupId=keep.su;V.shotId=keep.sh;fixView();changed(true,true);}
+function spQueue(){clearTimeout(SPJ.qt);SPJ.qt=setTimeout(spApply,150);}
+// other people's changes: keep your own unsaved ones unless they touched the same record
+function spApply(){if(!SPJ.id||SPJ.loading)return;const keys=new Set([...SPJ.docs.keys(),...SPJ.last.keys()]);const ch=[];
+  keys.forEach(p=>{const r=SPJ.docs.has(p)?JSON.stringify(SPJ.docs.get(p)):null,l=SPJ.last.has(p)?SPJ.last.get(p):null;if(r!==l)ch.push(p);});if(!ch.length)return;
+  const want=spFlat(P);const M=new Map(SPJ.docs);let clash=false;
+  for(const [p,o] of want){const j=JSON.stringify(o);if(j!==(SPJ.last.has(p)?SPJ.last.get(p):null)){if(!ch.includes(p))M.set(p,o);else if(JSON.stringify(SPJ.docs.get(p))!==j)clash=true;}}
+  for(const p of SPJ.last.keys())if(!want.has(p)&&!ch.includes(p))M.delete(p);
+  ch.forEach(p=>{if(SPJ.docs.has(p))SPJ.last.set(p,JSON.stringify(SPJ.docs.get(p)));else SPJ.last.delete(p);});
+  const keep={sc:V.sceneId,su:V.setupId,sh:V.shotId,sel:V.sel};P=normalize(spBuild(M));V.sceneId=keep.sc;V.setupId=keep.su;V.shotId=keep.sh;fixView();V.sel=keep.sel&&findItem(keep.sel)?keep.sel:null;
+  undoStack=[];redoStack=[];changed(true,true);if(clash)toast('Someone changed the same thing at the same moment, so their version is showing.');}
+function spWatch(ref,fn){const off=ref.onSnapshot(fn,()=>{});SPJ.unsub.push(off);return off;}
+
+/* ---- opening and closing ---- */
+function spClose(quiet){SPJ.unsub.forEach(f=>{try{f();}catch(e){}});SPJ.unsub=[];SPJ.id=null;SPJ.doc=null;SPJ.docs=new Map();SPJ.last=new Map();SPJ.link=null;SPJ.linkJ='';SPJ.pc=[];SPJ.props=[];SPJ.chg=null;lsSet('lplot.lastpj',null);document.body.classList.remove('spOn','spRo','spRc');spChrome();}
+async function spOpen(pid){if(!ACCT_UID){toast('Sign in to open team projects');return false;}if(dirty&&!SPJ.id){await doSave();}spClose(true);
+  setStat('busy','Opening the project…');SPJ.loading=true;SPJ.id=pid;
+  try{SPJ.doc=await spGet('projects/'+pid);if(!SPJ.doc||!(SPJ.doc.memberIds||[]).includes(ACCT_UID)||spRole()==='n')throw {code:'no-access'};
+    SPJ.did=SPJ.doc.cur||((SPJ.doc.drafts||[]).slice(-1)[0]||{}).id;
+    const lk=await spGet(`${spP()}/drafts/${SPJ.did}/lk/link`).catch(()=>null);SPJ.linkJ=lk&&lk.j||'';SPJ.link=SPJ.linkJ?JSON.parse(SPJ.linkJ):null;
+    SPJ.docs=new Map();(await spGetAll(spP()+'/plot')).forEach(([p,v])=>SPJ.docs.set(p,spDec(v)));
+    const fresh=!SPJ.docs.size;P=fresh?{v:1,title:SPJ.doc.title||'Untitled',settings:{volts:120,breaker:20},scenes:[]}:spBuild(SPJ.docs);
+    SPJ.last=new Map();for(const [p,v] of SPJ.docs)SPJ.last.set(p,JSON.stringify(v));
+    const r=spApplyLink();normalize(P);P.title=SPJ.doc.title||P.title;projId='team_'+pid;DEMO_ID=null;
+    V.sceneId=V.setupId=V.shotId=null;V.sel=null;fixView();undoStack=[];redoStack=[];
+    SPJ.loading=false;spListen();changed(true,true);setTimeout(fit,30);lsSet('lplot.lastpj',pid);spChrome();
+    if(SPCAN.edit&&JSON.stringify([...spFlat(P)].map(([k,v])=>[k,JSON.stringify(v)]))!==JSON.stringify([...SPJ.last]))scheduleSave();else setStat('ok','Saved to the project');
+    if(r&&r.chg&&r.chg.length)spNotice(r);return true;}
+  catch(e){console.error(e);SPJ.loading=false;SPJ.id=null;toast(e&&(e.code==='no-access'||e.code==='permission-denied')?'You don’t have access to Shot Plot on that project.':'The project could not be opened. Check your connection.',6000);return false;}}
+function spListen(){const db=spDB();
+  spWatch(db.doc(spP()),s=>{if(!s.exists)return;const d=s.data();const was=JSON.stringify((SPJ.doc&&SPJ.doc.members||{})[ACCT_UID]);SPJ.doc=d;if(!(d.memberIds||[]).includes(ACCT_UID)||spRole()==='n'){toast('You no longer have access to this project.');spClose();newProject(true);return;}
+    if(JSON.stringify(d.members[ACCT_UID])!==was||d.cur!==SPJ.did){spOpen(SPJ.id);return;}spChrome();});
+  spWatch(db.collection(spP()+'/plot'),q=>{const seen=new Set();let ch=false;q.docs.forEach(d=>{const p=spP()+'/plot/'+d.id;seen.add(p);const v=spDec(d.data());if(JSON.stringify(SPJ.docs.get(p))!==JSON.stringify(v)){SPJ.docs.set(p,v);ch=true;}});for(const p of [...SPJ.docs.keys()])if(!seen.has(p)){SPJ.docs.delete(p);ch=true;}if(ch)spQueue();});
+  spWatch(db.doc(`${spP()}/drafts/${SPJ.did}/lk/link`),s=>{const j=s.exists?s.data().j:'';if(!j||j===SPJ.linkJ)return;SPJ.linkJ=j;try{SPJ.link=JSON.parse(j);}catch(e){return;}if(!SPCAN.edit)return;if(SPJ.qt){clearTimeout(SPJ.qt);SPJ.qt=null;spApply();}snap();const r=spApplyLink();changed(true);if(r&&r.chg&&r.chg.length)spNotice(r);});
+  spWatch(db.collection(spP()+'/pc'),q=>{SPJ.pc=q.docs.map(d=>Object.assign({id:d.id},d.data(),spDec({j:d.data().j}))).filter(c=>c.su);renderTree();if(V.rightTab==='comments')renderPanel();spPins();});
+  spWatch(db.collection(spP()+'/props'),q=>{SPJ.props=q.docs.map(d=>Object.assign({id:d.id},d.data(),{d:spDec({j:d.data().j})}));spSettle();});}
+function spNotice(r){SPJ.chg=r;spChrome();}
+function spChrome(){document.body.classList.toggle('spOn',!!SPJ.id);document.body.classList.toggle('spRo',!!SPJ.id&&!SPCAN.edit);
+  let b=$('#spChg');if(!b){$('#saveStat').insertAdjacentHTML('afterend','<button class="btn sm" id="spChg" hidden></button><span id="spTeam" hidden></span>');b=$('#spChg');b.onclick=()=>{if(SPJ.chg)openSDChanges(SPJ.chg);SPJ.chg=null;spChrome();};}
+  const open=SPJ.chg&&SPJ.chg.chg.filter(c=>!c.done).length;b.hidden=!open;if(open)b.textContent=`Script Desk changes · ${open}`;
+  const t=$('#spTeam');t.hidden=!SPJ.id;if(SPJ.id){const r=spRole();t.textContent='Team project'+(r==='o'?'':' · '+({e:'Editor',c:'Commenter',v:'Viewer'}[r]||''));}
+  if(SPJ.id&&$('#projTitle'))$('#projTitle').textContent=SPJ.doc.title||P.title;}
+{const _d=doSave;doSave=async function(){if(!SPJ.id)return _d.apply(this,arguments);if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(doSave,800);return;}saving=true;dirty=false;
+  try{setStat('busy','Saving to the project…');await spPush();setStat('ok','Saved to the project');}catch(e){if(e&&e.code==='pending')setStat('busy','Saved on this device · syncs to the project when you’re online');else{console.error(e);setStat('warn','Not saved to the project. Check your connection.');dirty=true;}}
+  finally{saving=false;if(dirty){clearTimeout(saveTimer);saveTimer=setTimeout(doSave,800);}}};}
+{const _lp=loadProject;loadProject=function(){if(SPJ.id)spClose(true);return _lp.apply(this,arguments);};}
+{const _np=newProject;newProject=function(){if(SPJ.id)spClose(true);return _np.apply(this,arguments);};}
+
+/* ---- shot changes made here: straight into Script Desk if you edit both, otherwise proposed ---- */
+const spSuPath=id=>`${spP()}/drafts/${SPJ.did}/su/${id}`;
+async function spLinkWrite(fn){if(!SPJ.link)return;fn(SPJ.link);SPJ.link.ids=SPJ.link.scenes.flatMap(s=>(s.setups||[]).map(u=>u.id));const j=JSON.stringify(SPJ.link);SPJ.linkJ=j;try{await spDB().doc(`${spP()}/drafts/${SPJ.did}/lk/link`).set({j,at:Date.now()});}catch(e){}}
+const spLinkScene=num=>SPJ.link&&SPJ.link.scenes.find(s=>String(s.num).toLowerCase()===String(num).toLowerCase());
+async function spDirect(kind,sc,sh){const me=ACCT_UID;
+  if(kind==='rename'){const s=await spGet(spSuPath(sh.sdId));if(!s)return false;const u=JSON.parse(s.j);u.label=sh.num;u.auto=false;const was=sh.sdLabel;sh.sdLabel=sh.num;try{await CWAIT(spDB().doc(spSuPath(sh.sdId)).set({j:JSON.stringify(u)}));await spLinkWrite(L=>L.scenes.forEach(x=>(x.setups||[]).forEach(v=>{if(v.id===sh.sdId)v.label=sh.num;})));}catch(e){sh.sdLabel=was;throw e;}return true;}
+  if(kind==='add'){const ls=spLinkScene(sc.num);if(!ls||ls.i==null)return false;const id='u'+sh.id;const u={id,label:sh.num,desc:sh.desc||'',e0:ls.i,e1:ls.i,o0:0,o1:null,shot:false,off:[],auto:false,unl:1,o:1e6+Date.now()%1e5};
+    sh.sdId=id;sh.sdLabel=sh.num;sh.sd=1;try{await CWAIT(spDB().doc(spSuPath(id)).set({j:JSON.stringify(u)}));await spLinkWrite(L=>{const x=spLinkScene(sc.num);(x.setups=x.setups||[]).push({id,label:sh.num,desc:sh.desc||''});});}catch(e){delete sh.sdId;delete sh.sdLabel;sh.sd=0;sh.propNew=true;throw e;}return true;}
+  if(kind==='cut'){await CWAIT(spDB().doc(spSuPath(sh.sdId)).delete());await spLinkWrite(L=>L.scenes.forEach(x=>{x.setups=(x.setups||[]).filter(v=>v.id!==sh.sdId);}));return true;}
+  return false;}
+async function spPropose(kind,sc,sh,extra){const id='q'+rid();const d=Object.assign({kind,sc:sc.num,shotId:sh.id,sdId:sh.sdId||('u'+sh.id),from:sh.sdLabel||'',to:sh.num,desc:sh.desc||''},extra||{});
+  await CWAIT(spDB().doc(spP()+'/props/'+id).set({by:ACCT_UID,byN:spName(),at:Date.now(),status:'open',j:JSON.stringify(d)}));sh.prop={kind,id,to:sh.num};}
+async function spProposals(){if(!SPJ.link)return;for(const sc of P.scenes)for(const su of sc.setups)for(const sh of su.shots){
+  try{if(sh.sdId&&sh.sdLabel!=null&&sh.num!==sh.sdLabel&&!(sh.prop&&sh.prop.kind==='rename'&&sh.prop.to===sh.num)&&!(sh.prop&&sh.prop.kind==='add')){if(SPCAN.both){if(await spDirect('rename',sc,sh))delete sh.prop;}else await spPropose('rename',sc,sh);}
+    else if(sh.propNew&&!sh.sdId){delete sh.propNew;if(SPCAN.both){const ls=spLinkScene(sc.num);if(ls&&ls.i!=null){sh.sdId='u'+sh.id;sh.sdLabel=sh.num;sh.sd=1;(SPJ.later=SPJ.later||[]).push([sc,sh]);}}else{sh.sdId='u'+sh.id;await spPropose('add',sc,sh);sh.sdLabel=sh.num;}}}
+  catch(e){console.error(e);}}}
+// what Script Desk decided
+function spSettle(){let ch=false;for(const sc of P.scenes)for(const su of sc.setups)for(const sh of su.shots){if(!sh.prop)continue;const q=SPJ.props.find(x=>x.id===sh.prop.id);if(!q||q.status==='open')continue;
+    if(q.status==='declined'){if(sh.prop.kind==='rename')sh.num=sh.sdLabel=q.d.from;else if(sh.prop.kind==='add'){delete sh.sdId;delete sh.sdLabel;sh.sd=0;sh.sdUnlinked=1;}toast(`${q.d.kind==='add'?'Adding':q.d.kind==='cut'?'Cutting':'Renaming'} ${q.d.to||q.d.from} was declined in Script Desk`+(q.decBy?' by '+q.decBy:'')+'.',6000);}
+    else if(q.status==='accepted'&&sh.prop.kind==='rename')sh.sdLabel=q.d.to;
+    delete sh.prop;ch=true;}
+  if(ch&&SPCAN.edit){changed(true);}else if(ch)changed(true,true);}
+// new shots and cuts made here
+document.addEventListener('click',e=>{if(!SPJ.id)return;const a=e.target.closest('[data-addshot]');if(a){if(!SPCAN.edit){e.stopPropagation();toast('Only editors can add shots to this plan.');return;}setTimeout(()=>{const sh=shot();if(sh&&!sh.sdId&&!sh.propNew){sh.propNew=true;scheduleSave();toast(SPCAN.both?`${sh.num} added to the script’s shot list too. Line it in Script Desk.`:`${sh.num} is proposed to Script Desk. It stays “proposed” until an editor there accepts it.`,5000);}},0);return;}
+  const d=e.target.closest('[data-act="delshot"]');if(d&&SPCAN.edit&&!SPCAN.both){const sh=shot();if(sh&&sh.sdId&&!(sh.prop&&sh.prop.kind==='add')){e.stopPropagation();e.preventDefault();
+    confirmBox(`Propose cutting ${sh.num}?`,`${sh.num} is in the script, so cutting it goes to Script Desk for an editor there to accept. The shot stays here, marked “proposed cut”, until then.`,async()=>{try{await spPropose('cut',scene(),sh);changed(true);}catch(x){toast('The proposal couldn’t be sent. Check your connection.');}});}}
+  else if(d&&SPCAN.both){const sh=shot();if(sh&&sh.sdId){const sc=scene(),keep=Object.assign({},sh);setTimeout(()=>{if(!spIds().has(keep.id))spDirect('cut',sc,keep).catch(()=>{});},400);}}},true);
+
+/* ---- comments on a setup ---- */
+function spItemName(it){if(!it)return 'item';const L=typeof LIB!=='undefined'&&LIB[it.t];return it.label||(L&&(L.label||L.name))||(it.t==='camera'?'Camera':it.t==='actor'?'Character':'')||it.kind||it.t||'item';}
+function spAbout(c){const a=c.ab||{};if(a.k==='item'){const it=findItem(a.id);return it?spItemName(it):(a.label||'an item (removed)');}if(a.k==='shot'){let n=a.label;P.scenes.forEach(sc=>sc.setups.forEach(su=>su.shots.forEach(h=>{if(h.id===a.id)n=h.num;})));return 'shot '+n;}return '';}
+function spThreads(suId){return SPJ.pc.filter(c=>c.su===suId&&!c.p);}
+function panelComments(){const su=setup(),sh=shot();const th=spThreads(su.id).sort((a,b)=>(!!a.res-!!b.res)||(b.at||0)-(a.at||0));const open=th.filter(c=>!c.res).length;const selIt=V.sel&&findItem(V.sel);
+  const reps=c=>SPJ.pc.filter(r=>r.p===c.id).sort((a,b)=>a.at-b.at);const mine=c=>c.by===ACCT_UID||spOwner();
+  return `<div class="pcWrap"><div class="pcHead"><b>${esc(su.name)}</b><span>${open} open${th.length-open?` · ${th.length-open} resolved`:''}</span></div>
+   ${SPCAN.comment?`<div class="pcCompose"><textarea class="in" id="pcText" rows="2" placeholder="Comment on this setup…"></textarea><div class="pcRow"><label>About <select class="in" id="pcAbout"><option value="setup">Whole setup</option><option value="shot">Shot ${esc(sh.num)}</option>${selIt?`<option value="item" selected>${esc(spItemName(selIt))}</option>`:''}</select></label><button class="btn pri sm" id="pcGo">Comment</button></div></div>`:'<div class="pSub" style="margin-bottom:10px">You can read comments on this plan.</div>'}
+   ${th.map(c=>{const ab=spAbout(c);return `<div class="pcT ${c.res?'res':''}" data-pc="${c.id}"><div class="pcBy"><b>${esc(spWho(c.by,c.byN))}</b>${spCrew(c.by)?' · '+esc(spCrew(c.by)):''}<span>${spAgo(c.at)}</span>${mine(c)?`<button class="pcX" data-pcdel="${c.id}" title="Delete" aria-label="Delete comment">×</button>`:''}</div>${ab?`<div class="pcRe">on <u data-pcgo="${c.id}">${esc(ab)}</u></div>`:''}
+     ${c.res?`<div class="pcX2">${esc(c.x)}</div><div class="pcResd">Resolved by ${esc(c.res.byN||'')}${SPCAN.comment?` · <u data-pcreopen="${c.id}">Reopen</u>`:''}</div>`:`<div class="pcX2">${esc(c.x)}</div>
+     <div class="pcRep">${reps(c).map(r=>`<div class="pcBy"><b>${esc(spWho(r.by,r.byN))}</b>${spCrew(r.by)?' · '+esc(spCrew(r.by)):''}<span>${spAgo(r.at)}</span>${mine(r)?`<button class="pcX" data-pcdel="${r.id}" aria-label="Delete reply">×</button>`:''}</div><div class="pcX2">${esc(r.x)}</div>`).join('')}
+     ${SPCAN.comment?`<div class="pcRb"><input class="in" data-pcrep="${c.id}" placeholder="Reply…"><button class="btn sm" data-pcres="${c.id}">Resolve</button></div>`:''}</div>`}</div>`;}).join('')||'<div class="pSub">No comments on this setup yet.</div>'}</div>`;}
+{const _rp=renderPanel;renderPanel=function(){if(SPJ.id&&V.rightTab==='comments'){document.querySelectorAll('.rtab').forEach(b=>b.classList.toggle('on',b.dataset.t==='comments'));if(UI.R)$('#panel').innerHTML=panelComments();renderQuick&&renderQuick();spTab();return;}const r=_rp.apply(this,arguments);spTab();return r;};}
+function spTab(){let t=document.querySelector('.rtab[data-t="comments"]');if(!t){$('#rtabs').querySelector('[data-t="script"]').insertAdjacentHTML('afterend','<button class="rtab" data-t="comments">Comments</button>');t=document.querySelector('.rtab[data-t="comments"]');}
+  t.hidden=!SPJ.id;if(!SPJ.id)return;const n=SPJ.pc.filter(c=>!c.p&&!c.res&&c.su===setup().id).length;t.innerHTML='Comments'+(n?`<span class="pcN">${n}</span>`:'');}
+async function spComment(data){const id='c'+rid();await CWAIT(spDB().doc(spP()+'/pc/'+id).set({by:ACCT_UID,byN:spName(),at:Date.now(),su:data.su,j:JSON.stringify(data)}));}
+$('#panel').addEventListener('click',async e=>{if(!SPJ.id||V.rightTab!=='comments')return;const t=e.target;
+  try{if(t.id==='pcGo'){const x=$('#pcText').value.trim();if(!x)return;const ab=$('#pcAbout').value;const su=setup();const d={su:su.id,x,ab:ab==='shot'?{k:'shot',id:shot().id,label:shot().num}:ab==='item'&&V.sel?{k:'item',id:V.sel,label:spItemName(findItem(V.sel))}:{k:'setup'}};t.disabled=true;await spComment(d);return;}
+    const g=t.closest('[data-pcgo]');if(g){const c=SPJ.pc.find(x=>x.id===g.dataset.pcgo);if(c&&c.ab){if(c.ab.k==='item'&&findItem(c.ab.id)){V.sel=c.ab.id;renderCanvas();}if(c.ab.k==='shot'){V.shotId=c.ab.id;fixView();changed(false,true);}}return;}
+    const r=t.closest('[data-pcres]');if(r){await spDB().doc(spP()+'/pc/'+r.dataset.pcres).update({res:{by:ACCT_UID,byN:spName(),at:Date.now()}});return;}
+    const o=t.closest('[data-pcreopen]');if(o){await spDB().doc(spP()+'/pc/'+o.dataset.pcreopen).update({res:null});return;}
+    const d=t.closest('[data-pcdel]');if(d){if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Delete?';return;}await spDB().doc(spP()+'/pc/'+d.dataset.pcdel).delete();SPJ.pc.filter(x=>x.p===d.dataset.pcdel).forEach(x=>spDB().doc(spP()+'/pc/'+x.id).delete().catch(()=>{}));}}
+  catch(x){toast('That comment couldn’t be saved. Check your connection.',5000);}});
+$('#panel').addEventListener('keydown',async e=>{const i=e.target.closest&&e.target.closest('[data-pcrep]');if(!i||e.key!=='Enter')return;e.preventDefault();e.stopPropagation();const x=i.value.trim();if(!x)return;const c=SPJ.pc.find(y=>y.id===i.dataset.pcrep);i.value='';try{await spComment({su:c.su,x,p:c.id});}catch(err){toast('That reply couldn’t be saved.');}},true);
+// pins on the plan for comments about a piece of gear
+function spPins(){let L=$('#spPins');if(!L){$('#stage').insertAdjacentHTML('beforeend','<div id="spPins"></div>');L=$('#spPins');L.addEventListener('click',e=>{const p=e.target.closest('[data-pin]');if(!p)return;V.rightTab='comments';if(!UI.R){UI.R=true;applyUI();}renderPanel();setTimeout(()=>{const n=document.querySelector(`[data-pc="${p.dataset.pin}"]`);if(n){n.scrollIntoView({block:'center'});n.classList.add('flash');}},30);});}
+  if(!SPJ.id){L.innerHTML='';return;}const st=$('#stage').getBoundingClientRect();const list=spThreads(setup().id).filter(c=>!c.res&&c.ab&&c.ab.k==='item');let n=0;
+  L.innerHTML=list.map(c=>{const g=cv.querySelector(`[data-id="${CSS.escape(c.ab.id)}"]`);if(!g)return '';const b=g.getBoundingClientRect();n++;return `<button class="spPin" data-pin="${c.id}" style="left:${Math.round(b.right-st.left-6)}px;top:${Math.round(b.top-st.top-20)}px" title="${esc(spWho(c.by,c.byN)+': '+c.x)}">${n}</button>`;}).join('');}
+{const _rc=renderCanvas;renderCanvas=function(){const r=_rc.apply(this,arguments);try{spPins();}catch(e){}return r;};}
+{const _rt=renderTree;renderTree=function(){const r=_rt.apply(this,arguments);if(SPJ.id){document.querySelectorAll('#tree .suRow[data-setup]').forEach(row=>{const n=SPJ.pc.filter(c=>!c.p&&!c.res&&c.su===row.dataset.setup).length;if(n)row.insertAdjacentHTML('beforeend',`<span class="pcN" title="${n} open comment${n===1?'':'s'}">${n}</span>`);});
+    document.querySelectorAll('#tree .shotChip[data-shot]').forEach(ch=>{let h=null;P.scenes.forEach(sc=>sc.setups.forEach(su=>su.shots.forEach(x=>{if(x.id===ch.dataset.shot)h=x;})));if(h&&h.prop){ch.classList.add('prop');ch.title=`Proposed ${h.prop.kind==='add'?'new shot':h.prop.kind==='cut'?'cut':'rename to '+h.prop.to} · waiting for Script Desk`;}else if(h&&h.sdUnlinked){ch.title='Only in Shot Plot';}});}return r;};}
+
+/* ---- Projects: team projects, and bringing a plan you already have into one ---- */
+async function spTeamList(){if(!ACCT_UID)return [];try{const q=await spDB().collection('projects').where('memberIds','array-contains',ACCT_UID).get();return q.docs.map(d=>Object.assign({id:d.id},d.data())).filter(p=>{const m=(p.members||{})[ACCT_UID]||{};return (p.owners||[]).includes(ACCT_UID)||(m.sp&&m.sp!=='n');});}catch(e){return [];}}
+{const _op=openProjects;openProjects=async function(pick){await _op.apply(this,arguments);const list=await spTeamList();const mb=$('#modalBox');if(!mb||!mb.querySelector('h3'))return;
+  const role=p=>(p.owners||[]).includes(ACCT_UID)?'Owner':({e:'Editor',c:'Commenter',v:'Viewer'}[((p.members||{})[ACCT_UID]||{}).sp]||'');
+  const h=list.length?`<h4 class="spH">Team projects</h4>${list.map(p=>`<div class="projRow ${SPJ.id===p.id?'cur':''}"><div><b>${esc(p.title||'Untitled')}</b><small>${(p.memberIds||[]).length} people · ${esc(role(p))} in Shot Plot</small></div>${SPJ.id===p.id?'<span style="font-size:11px;color:var(--amber)">open</span>':`<button class="btn sm" data-spopen="${p.id}">Open</button>`}</div>`).join('')}<h4 class="spH">Your plans</h4>`:'';
+  const sub=mb.querySelector('h3 + .pSub, h3 + .stoBox');if(sub)sub.insertAdjacentHTML('afterend',h);
+  const editable=list.filter(p=>(p.owners||[]).includes(ACCT_UID)||['e','o'].includes(((p.members||{})[ACCT_UID]||{}).sp));
+  if(editable.length){mb.querySelectorAll('[data-open]').forEach(b=>b.insertAdjacentHTML('afterend',`<button class="btn sm" data-spjoin="${b.dataset.open}">Add to team project…</button>`));if(!SPJ.id&&projId){const c=[...mb.querySelectorAll('.projRow.cur')].pop();if(c&&!c.querySelector('[data-spjoin]'))c.insertAdjacentHTML('beforeend',`<button class="btn sm" data-spjoin="${projId}">Add to team project…</button>`);}}
+  mb.addEventListener('click',async e=>{const o=e.target.closest('[data-spopen]');if(o){e.stopPropagation();closeModal();toast('Opening…');await spOpen(o.dataset.spopen);return;}
+    const j=e.target.closest('[data-spjoin]');if(j){e.stopPropagation();const plans=await listProjects();const pl=plans.find(x=>x.id===j.dataset.spjoin);if(pl)spJoinPick(pl,editable);}},true);};}
+function spJoinPick(pl,projects){openModal(`<h3>Add “${esc(pl.title)}” to a team project</h3><div class="pSub">Your setups, plots and shots join the project. Next you’ll pair each of your shots with a shot in the script.</div>
+   <div class="f"><label for="spJp">Team project</label><select class="in" id="spJp">${projects.map(p=>`<option value="${p.id}">${esc(p.title||'Untitled')}</option>`).join('')}</select></div>
+   <div class="mFoot"><button class="btn" data-close>Cancel</button><button class="btn pri" id="spJgo">Next</button></div>`);
+  $('#spJgo').onclick=async()=>{const pid=$('#spJp').value;closeModal();const ok=await spOpen(pid);if(ok)spJoinPair(pl);};}
+function spJoinPair(pl){let plan;try{plan=normalize(JSON.parse(pl.json));}catch(e){toast('That plan couldn’t be read.');return;}if(!SPJ.link){toast('Open this project in Script Desk once first, so its shots are available here.',6000);return;}
+  const all=SPJ.link.scenes.flatMap(s=>(s.setups||[]).map(u=>({id:u.id,label:u.label,sc:s.num})));const mine=[];plan.scenes.forEach(sc=>sc.setups.forEach(su=>su.shots.forEach(h=>mine.push({sc,su,h}))));
+  const pair={};mine.forEach(({sc,h})=>{const m=(h.sdId&&all.find(a=>a.id===h.sdId))||all.find(a=>String(a.sc).toLowerCase()===String(sc.num).toLowerCase()&&String(a.label).toLowerCase()===String(h.num).toLowerCase());pair[h.id]=m?m.id:'';});
+  const draw=()=>{openModal(`<h3>Pair your shots with the script</h3><div class="pSub">Matched by the link from an earlier import, or by scene and shot number. Fix any pairing; a shot with no match is proposed to Script Desk as a new shot.</div>
+    <div class="spPair">${mine.map(({sc,su,h})=>`<div class="spPr"><div><b>${esc(h.num)}</b> <small>Sc ${esc(sc.num)} · ${esc(su.name)}${h.desc?' · '+esc(h.desc):''}</small></div><select class="in" data-pr="${h.id}"><option value="">New shot (propose adding)</option>${all.map(a=>`<option value="${a.id}" ${pair[h.id]===a.id?'selected':''}>${esc(a.label)} · Sc ${esc(a.sc)}</option>`).join('')}</select></div>`).join('')}</div>
+    <div class="mFoot"><button class="btn" data-close>Cancel</button><button class="btn pri" id="spPgo">Add to the project</button></div>`,true);
+   $('#modalBox').onchange=e=>{const s=e.target.closest('[data-pr]');if(s)pair[s.dataset.pr]=s.value;};
+   $('#spPgo').onclick=()=>{snap();const lab=id=>(all.find(a=>a.id===id)||{}).label;
+     plan.scenes.forEach(ps=>{let ts=P.scenes.find(s=>String(s.num).toLowerCase()===String(ps.num).toLowerCase());if(!ts){ts=clone(ps);ts.setups=[];P.scenes.push(ts);}
+       ps.setups.forEach(su=>{const n=clone(su);n.id='m'+rid();n.items.forEach(x=>x.id='m'+rid());n.shots.forEach((h,k)=>{const pid=pair[su.shots[k].id];h.id='m'+rid();(h.items||[]).forEach(x=>x.id='m'+rid());
+         if(pid){h.sdId=pid;h.sdLabel=lab(pid);h.num=lab(pid);h.sd=1;let old=null;P.scenes.forEach(s=>s.setups.forEach(u=>{u.shots=u.shots.filter(q=>{if(q.sdId===pid){old=old||q;return false;}return true;});}));
+           if(old){h.id=old.id;['desc','notes','blocking'].forEach(f=>{if(!h[f]&&old[f])h[f]=old[f];});if(!(h.items||[]).length&&(old.items||[]).length)h.items=old.items;}else h.id='h'+pid;}else{delete h.sdId;delete h.sdLabel;h.sd=0;h.propNew=true;}});ts.setups.push(n);});
+       ts.setups=ts.setups.filter(u=>u.shots.length);});
+     P.scenes.forEach(s=>{s.setups=s.setups.filter(u=>u.shots.length);});normalize(P);closeModal();changed();toast(`“${pl.title}” is in the project. Your original plan is unchanged.`,6000);};};
+  draw();}
+setTimeout(()=>{const lp=lsGet('lplot.lastpj');if(lp&&!SPJ.id)CFAccount.onChange(u=>{if(u&&!SPJ.id&&lsGet('lplot.lastpj')===lp){setTimeout(()=>spOpen(lp),400);}});},0);
 
 (SHARE_ID?bootShare():boot()).then(()=>{resize();fit();});
 resize();
