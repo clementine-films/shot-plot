@@ -439,6 +439,7 @@ body.spRo #libWrap,body.spRo #tools,body.spRo .addMini{display:none!important}
 :root[data-theme="light"] [stroke="#f2a93b"]{stroke:#bd5103}
 :root[data-theme="light"] [fill="#f2a93b"]{fill:#bd5103}
 :root[data-theme="light"] ::placeholder{color:#111!important;opacity:1}
+.spNew{display:inline-block;margin-left:5px;background:#bd5103;color:#fff;border-radius:6px;padding:0 5px;font-size:9.5px;font-weight:700;line-height:15px;vertical-align:1px}
 </style>
 </head>
 <body>
@@ -8038,7 +8039,7 @@ async function bootShare(){document.body.classList.add('shareView');
    projects/{p}/img/{key}  projects/{p}/pc/{id} comments  projects/{p}/props/{id} proposed shot changes
    projects/{p}/drafts/{cur}/lk/link  the current draft's scenes and shots, written by Script Desk
    ============================================================ */
-window.SPJ={id:null,doc:null,did:null,link:null,linkJ:'',docs:new Map(),last:new Map(),unsub:[],loading:false,pushing:false,again:false,pc:[],props:[],chg:null};
+window.SPJ={meta:new Map(),id:null,doc:null,did:null,link:null,linkJ:'',docs:new Map(),last:new Map(),unsub:[],loading:false,pushing:false,again:false,pc:[],props:[],chg:null};
 const spDB=()=>CFAccount.db();
 const spP=()=>'projects/'+SPJ.id;
 const spMe=()=>SPJ.doc&&SPJ.doc.members?SPJ.doc.members[ACCT_UID]||null:null;
@@ -8081,7 +8082,8 @@ async function spPush(){if(!SPJ.id||SPJ.loading)return true;if(SPJ.pushing){SPJ.
   try{if(SPCAN.edit)await spProposals();const want=spFlat(P);const ops=[];let blocked=false;
     for(const [p,o] of want){const j=JSON.stringify(o);if(SPJ.last.get(p)===j)continue;if(SPCAN.edit)ops.push(['set',p,j]);else blocked=true;}
     for(const p of [...SPJ.last.keys()])if(!want.has(p)){if(SPCAN.edit)ops.push(['del',p]);else blocked=true;}
-    for(let i=0;i<ops.length;i+=400){const b=spDB().batch();ops.slice(i,i+400).forEach(op=>{const ref=spDB().doc(op[1]);if(op[0]==='set')b.set(ref,{j:op[2]});else b.delete(ref);});const c=b.commit();ops.slice(i,i+400).forEach(op=>{if(op[0]==='set')SPJ.last.set(op[1],op[2]);else SPJ.last.delete(op[1]);});await CWAIT(c);}
+    try{spActNote(ops);}catch(e){console.error(e);}const stamp={by:ACCT_UID,byN:spName(),at:Date.now()};
+    for(let i=0;i<ops.length;i+=400){const b=spDB().batch();ops.slice(i,i+400).forEach(op=>{const ref=spDB().doc(op[1]);if(op[0]==='set'){b.set(ref,Object.assign({j:op[2]},stamp));SPJ.meta.set(op[1],stamp);}else b.delete(ref);});const c=b.commit();ops.slice(i,i+400).forEach(op=>{if(op[0]==='set')SPJ.last.set(op[1],op[2]);else SPJ.last.delete(op[1]);});await CWAIT(c);}
     const later=SPJ.later||[];SPJ.later=[];for(const [sc,sh] of later){try{await spDirect('add',sc,sh);}catch(e){console.error(e);delete sh.sdId;delete sh.sdLabel;sh.sd=0;sh.propNew=true;SPJ.again=true;}}
     if(blocked){if(Date.now()-(SPJ.warned||0)>8000){SPJ.warned=Date.now();toast(SPCAN.comment?'You can comment on this plan, but not change it.':'You can look at this plan but not change it.');}spRebuild();}
     return true;}
@@ -8100,13 +8102,13 @@ function spApply(){if(!SPJ.id||SPJ.loading)return;const keys=new Set([...SPJ.doc
 function spWatch(ref,fn){const off=ref.onSnapshot(fn,()=>{});SPJ.unsub.push(off);return off;}
 
 /* ---- opening and closing ---- */
-function spClose(quiet){SPJ.unsub.forEach(f=>{try{f();}catch(e){}});SPJ.unsub=[];SPJ.id=null;SPJ.doc=null;SPJ.docs=new Map();SPJ.last=new Map();SPJ.link=null;SPJ.linkJ='';SPJ.linkTH='';SPJ.texts=null;SPJ.pc=[];SPJ.props=[];SPJ.chg=null;lsSet('lplot.lastpj',null);document.body.classList.remove('spOn','spRo','spRc');spChrome();}
+function spClose(quiet){SPJ.unsub.forEach(f=>{try{f();}catch(e){}});SPJ.unsub=[];SPJ.id=null;SPJ.actReady=false;SPJ.fromLink=false;SPJ.doc=null;SPJ.docs=new Map();SPJ.last=new Map();SPJ.link=null;SPJ.linkJ='';SPJ.linkTH='';SPJ.texts=null;SPJ.pc=[];SPJ.props=[];SPJ.chg=null;lsSet('lplot.lastpj',null);document.body.classList.remove('spOn','spRo','spRc');spChrome();}
 async function spOpen(pid){if(!ACCT_UID){toast('Sign in to open team projects');return false;}if(dirty&&!SPJ.id){await doSave();}spClose(true);
   setStat('busy','Opening the project…');SPJ.loading=true;SPJ.id=pid;
   try{SPJ.doc=await spGet('projects/'+pid);if(!SPJ.doc||!(SPJ.doc.memberIds||[]).includes(ACCT_UID)||spRole()==='n')throw {code:'no-access'};
     SPJ.did=SPJ.doc.cur||((SPJ.doc.drafts||[]).slice(-1)[0]||{}).id;
     const lkm=new Map();try{(await spDB().collection(`${spP()}/drafts/${SPJ.did}/lk`).get()).docs.forEach(d=>lkm.set(d.id,d.data()));}catch(e){}const lx=spLinkFrom(lkm);if(lx)spUseLink(lx);else{SPJ.linkJ='';SPJ.linkTH='';SPJ.texts=null;SPJ.link=null;}
-    SPJ.docs=new Map();(await spGetAll(spP()+'/plot')).forEach(([p,v])=>SPJ.docs.set(p,spDec(v)));
+    SPJ.docs=new Map();SPJ.meta=new Map();(await spGetAll(spP()+'/plot')).forEach(([p,v])=>{SPJ.docs.set(p,spDec(v));if(v&&v.at)SPJ.meta.set(p,{by:v.by,at:v.at});});
     const fresh=!SPJ.docs.size;P=fresh?{v:1,title:SPJ.doc.title||'Untitled',settings:{volts:120,breaker:20},scenes:[]}:spBuild(SPJ.docs);
     SPJ.last=new Map();for(const [p,v] of SPJ.docs)SPJ.last.set(p,JSON.stringify(v));
     const r=spApplyLink();normalize(P);P.title=SPJ.doc.title||P.title;projId='team_'+pid;DEMO_ID=null;
@@ -8118,8 +8120,8 @@ async function spOpen(pid){if(!ACCT_UID){toast('Sign in to open team projects');
 function spListen(){const db=spDB();
   spWatch(db.doc(spP()),s=>{if(!s.exists)return;const d=s.data();const was=JSON.stringify((SPJ.doc&&SPJ.doc.members||{})[ACCT_UID]);SPJ.doc=d;if(!(d.memberIds||[]).includes(ACCT_UID)||spRole()==='n'){toast('You no longer have access to this project.');spClose();newProject(true);return;}
     if(JSON.stringify(d.members[ACCT_UID])!==was||d.cur!==SPJ.did){spOpen(SPJ.id);return;}spChrome();});
-  spWatch(db.collection(spP()+'/plot'),q=>{const seen=new Set();let ch=false;q.docs.forEach(d=>{const p=spP()+'/plot/'+d.id;seen.add(p);const v=spDec(d.data());if(JSON.stringify(SPJ.docs.get(p))!==JSON.stringify(v)){SPJ.docs.set(p,v);ch=true;}});for(const p of [...SPJ.docs.keys()])if(!seen.has(p)){SPJ.docs.delete(p);ch=true;}if(ch)spQueue();});
-  spWatch(db.collection(`${spP()}/drafts/${SPJ.did}/lk`),q=>{const m=new Map();q.docs.forEach(d=>m.set(d.id,d.data()));const x=spLinkFrom(m);if(!x||x.wait)return;if(x.j===SPJ.linkJ&&x.th===(SPJ.linkTH||''))return;spUseLink(x);if(!SPCAN.edit)return;if(SPJ.qt){clearTimeout(SPJ.qt);SPJ.qt=null;spApply();}snap();const r=spApplyLink();changed(true);if(r&&r.chg&&r.chg.length)spNotice(r);});
+  spWatch(db.collection(spP()+'/plot'),q=>{const seen=new Set();let ch=false;q.docs.forEach(d=>{const p=spP()+'/plot/'+d.id;seen.add(p);const raw=d.data();if(raw&&raw.at)SPJ.meta.set(p,{by:raw.by,at:raw.at});const v=spDec(raw);if(JSON.stringify(SPJ.docs.get(p))!==JSON.stringify(v)){SPJ.docs.set(p,v);ch=true;}});for(const p of [...SPJ.docs.keys()])if(!seen.has(p)){SPJ.docs.delete(p);ch=true;}if(ch)spQueue();});
+  spWatch(db.collection(`${spP()}/drafts/${SPJ.did}/lk`),q=>{const m=new Map();q.docs.forEach(d=>m.set(d.id,d.data()));const x=spLinkFrom(m);if(!x||x.wait)return;if(x.j===SPJ.linkJ&&x.th===(SPJ.linkTH||''))return;spUseLink(x);if(!SPCAN.edit)return;SPJ.fromLink=true;if(SPJ.qt){clearTimeout(SPJ.qt);SPJ.qt=null;spApply();}snap();const r=spApplyLink();changed(true);if(r&&r.chg&&r.chg.length)spNotice(r);});
   spWatch(db.collection(spP()+'/pc'),q=>{SPJ.pc=q.docs.map(d=>Object.assign({id:d.id},d.data(),spDec({j:d.data().j}))).filter(c=>c.su);renderTree();if(V.rightTab==='comments')renderPanel();spPins();});
   spWatch(db.collection(spP()+'/props'),q=>{SPJ.props=q.docs.map(d=>Object.assign({id:d.id},d.data(),{d:spDec({j:d.data().j})}));spSettle();});}
 function spNotice(r){SPJ.chg=r;spChrome();}
@@ -8225,6 +8227,40 @@ function spJoinPair(pl){let plan;try{plan=normalize(JSON.parse(pl.json));}catch(
      P.scenes.forEach(s=>{s.setups=s.setups.filter(u=>u.shots.length);});normalize(P);closeModal();changed();toast(`“${pl.title}” is in the project. Your original plan is unchanged.`,6000);};};
   draw();}
 setTimeout(()=>{const lp=lsGet('lplot.lastpj');if(lp&&!SPJ.id)CFAccount.onChange(u=>{if(u&&!SPJ.id&&lsGet('lplot.lastpj')===lp){setTimeout(()=>spOpen(lp),400);}});},0);
+
+/* ---- Stage 5: setups someone else changed, who changed what, a copy of the plan each day ---- */
+const SPDAY=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function spNwKey(){return 'lplot.seen.'+SPJ.id+'.'+ACCT_UID;}
+function spNwSt(){let s=lsGet(spNwKey());if(!s||!s.t){s={t:Date.now(),ids:{}};lsSet(spNwKey(),s);}return s;}
+// which setup a plan record belongs to
+function spSuOf(id){if(id.startsWith('su_'))return id.slice(3);const shot=new Map(),sus=new Set();P.scenes.forEach(sc=>sc.setups.forEach(su=>{sus.add(su.id);su.shots.forEach(h=>shot.set(h.id,su.id));}));
+  if(id.startsWith('sh_'))return shot.get(id.slice(3))||null;if(id.startsWith('it_')){const par=id.slice(3).split('_')[0];return sus.has(par)?par:shot.get(par)||null;}return null;}
+function spNewSetups(){if(!SPJ.id||SPJ.loading)return new Map();const st=spNwSt(),me=ACCT_UID,out=new Map();const bump=(su,at)=>{if(!su||at<=st.t||at<=(st.ids[su]||0))return;out.set(su,Math.max(out.get(su)||0,at));};
+  for(const [p,m] of SPJ.meta){if(!m||m.by===me)continue;bump(spSuOf(p.split('/').pop()),m.at);}
+  SPJ.pc.forEach(c=>{if(c.by!==me)bump(c.su,c.at||0);});return out;}
+{const _rt=renderTree;renderTree=function(){const r=_rt.apply(this,arguments);if(!SPJ.id)return r;
+  // the setup you're looking at counts as seen
+  try{const st=spNwSt();if(V.setupId){st.ids[V.setupId]=Date.now();lsSet(spNwKey(),st);}const nw=spNewSetups();
+    document.querySelectorAll('#tree .suRow[data-setup]').forEach(row=>{if(nw.has(row.dataset.setup)&&!row.querySelector('.spNew'))row.insertAdjacentHTML('beforeend','<span class="spNew" title="Changed by someone else since you last opened it">New</span>');});
+    // scenes that are folded show it too
+    P.scenes.forEach(sc=>{const n=sc.setups.filter(su=>nw.has(su.id)).length;const row=document.querySelector(`#tree .sRow[data-scene="${sc.id}"]`);if(n&&row&&!row.querySelector('.spNew'))row.insertAdjacentHTML('beforeend',`<span class="spNew" title="${n} setup${n===1?'':'s'} changed by someone else">New</span>`);});}catch(e){}return r;};}
+// activity
+const SPACT={buf:new Map(),t:0};
+function spActNote(ops){if(!SPJ.id)return;if(!SPJ.actReady||SPJ.fromLink){SPJ.actReady=true;SPJ.fromLink=false;return;}ops.forEach(op=>{const p=op[1],id=p.split('/').pop();let v=null;try{v=op[0]==='set'?JSON.parse(op[2]):SPJ.docs.get(p);}catch(e){}v=v||{};
+  const prev=SPJ.last.has(p);let w=null,t='';if(id.startsWith('su_')){w='setup';t=v.name||'';}else if(id.startsWith('sh_')){w='plotshot';t=v.num||'';}else if(id.startsWith('it_')){w='gear';t=spItemName(v);}else if(id.startsWith('sc_')){w='plotscene';t=v.num?'Sc '+v.num:'';}if(!w)return;
+  if(!prev&&op[0]==='set'&&(v.sd||v.sdId||/^su_g.*_|^sh_hu|^sc_c\d/.test(id)))return;
+  let kind=op[0]==='del'?'del':prev?'edit':'add';const was=SPACT.buf.get(p);if(was&&was.op==='add'&&kind!=='del')kind='add';if(was&&was.op==='add'&&kind==='del'){SPACT.buf.delete(p);return;}
+  SPACT.buf.set(p,{op:kind,w,t:String(t).slice(0,40)});});clearTimeout(SPACT.t);SPACT.t=setTimeout(spActFlush,30000);}
+async function spActFlush(){if(!SPJ.id||!SPACT.buf.size)return;const items=[...SPACT.buf.values()];SPACT.buf.clear();
+  try{await CWAIT(spDB().collection(spP()+'/act').doc('a'+Date.now().toString(36)+rid()).set({by:ACCT_UID,byN:spName(),at:Date.now(),app:'sp',did:SPJ.did||'',items:items.slice(0,80),more:Math.max(0,items.length-80)}));}catch(e){console.error(e);}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')spActFlush();});
+// a copy of the plan, once a day, by the first editor to open it
+async function spSnapDaily(){if(!SPJ.id||!SPCAN.edit)return;const key='lplot.snap.'+SPJ.id+'.'+SPDAY();if(lsGet(key))return;lsSet(key,1);
+  const docs={};for(const [p,v] of SPJ.docs)docs[p]=Object.assign({j:JSON.stringify(v)},SPJ.meta.get(p)||{});const j=JSON.stringify(docs);const ch=[];for(let i=0;i<j.length;i+=800000)ch.push(j.slice(i,i+800000));if(!ch.length)ch.push('{}');
+  const n=[...SPJ.docs.keys()].filter(p=>/\/su_/.test(p)).length;const b=spDB().batch();const at=Date.now();
+  ch.forEach((c,k)=>b.set(spDB().doc(`${spP()}/snap/${SPDAY()}_plot_${k}`),{date:SPDAY(),label:'',part:'plot',k,of:ch.length,did:SPJ.did||'',at,by:ACCT_UID,byN:spName(),cnt:{setups:n},j:c}));
+  try{await CWAIT(b.commit());}catch(e){/* someone already kept today's */}}
+{const _o=spOpen;spOpen=async function(){const ok=await _o.apply(this,arguments);if(ok)setTimeout(()=>{spSnapDaily();renderTree();},1500);return ok;};}
 
 (SHARE_ID?bootShare():boot()).then(()=>{resize();fit();});
 resize();
