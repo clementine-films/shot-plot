@@ -182,7 +182,7 @@ table.t td.n{font-family:var(--mono);text-align:right;white-space:nowrap}
 .stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 10px}
 .stat3>div{background:var(--panel2);border:1px solid var(--line2);border-radius:7px;padding:8px}
 .stat3 small{display:block;font-size:10px;color:var(--sub);text-transform:uppercase;letter-spacing:.08em}
-.note{background:#1f2328;border:1px solid var(--line2);border-left:3px solid var(--amber);border-radius:6px;padding:8px 10px;font-size:12px;color:#cfd4da;margin:8px 0}
+.note{background:#1f2328;border:1px solid var(--line2);border-left:3px solid var(--amber);border-radius:6px;padding:8px 10px;font-size:12px;color:var(--text);margin:8px 0}
 .note.ok{border-left-color:var(--green)} .note.bad{border-left-color:var(--red)}
 .empty{color:var(--sub);font-size:12px;padding:10px 0}
 .gearCat{margin-top:12px}
@@ -430,6 +430,15 @@ body.spRo #libWrap,body.spRo #tools,body.spRo .addMini{display:none!important}
 #spChg[hidden],#spTeam[hidden]{display:none!important}.rtab{white-space:nowrap}
 /* no gray text in the comments panel */
 .pcWrap,.pcWrap .pSub,.pcWrap small,.pcWrap .pcRow,.pcWrap .pcResd,.pcWrap .empty,.spPair small,.pcWrap label{color:var(--text)!important}
+/* light mode: no gray text anywhere */
+:root[data-theme="light"]{--text:#111;--sub:#111;--dim:#111}
+:root[data-theme="light"] .note{color:#111}
+/* light mode: burnt orange accents (brand), not golden yellow */
+:root[data-theme="light"]{--amber:#bd5103;--amber2:#9a4202}
+:root[data-theme="light"] .btn.pri:hover{background:#a34502}
+:root[data-theme="light"] [stroke="#f2a93b"]{stroke:#bd5103}
+:root[data-theme="light"] [fill="#f2a93b"]{fill:#bd5103}
+:root[data-theme="light"] ::placeholder{color:#111!important;opacity:1}
 </style>
 </head>
 <body>
@@ -893,7 +902,7 @@ function lightNumbers(items){const m={};let n=1;items.forEach(it=>{const L=LIB[i
    ============================================================ */
 const THEMES={
   dark:{bg:'#1b1e22',grid:'#23272c',grid5:'#2e333a',wall:'#d2d7de',setFill:'#262b31',setStroke:'#59616c',text:'#dfe3e8',sub:'#8a929d',grip:'#b8c0ca',solid:'#07080a',white:'#eef1f4',beamA:.38,badge:'#f2a93b',badgeText:'#1a1205',font:"Lato,Helvetica,Arial,sans-serif",mono:"Lato,Helvetica,Arial,sans-serif"},
-  paper:{bg:'#ffffff',grid:'#eef0f3',grid5:'#dde1e6',wall:'#1d2024',setFill:'#f1f3f5',setStroke:'#8f98a3',text:'#1d2024',sub:'#5f6773',grip:'#3a4049',solid:'#16181b',white:'#ffffff',beamA:.55,badge:'#1d2024',badgeText:'#ffffff',font:"Lato,Helvetica,Arial,sans-serif",mono:"Lato,Helvetica,Arial,sans-serif"},
+  paper:{bg:'#ffffff',grid:'#eef0f3',grid5:'#dde1e6',wall:'#1d2024',setFill:'#f1f3f5',setStroke:'#8f98a3',text:'#111',sub:'#111',grip:'#3a4049',solid:'#16181b',white:'#ffffff',beamA:.55,badge:'#1d2024',badgeText:'#ffffff',font:"Lato,Helvetica,Arial,sans-serif",mono:"Lato,Helvetica,Arial,sans-serif"},
 };
 function fabricFill(f,C){if(/solid/i.test(f))return {fill:C.solid,op:1,dash:''};if(/net/i.test(f))return {fill:'none',op:1,dash:'0.15 0.15'};if(/bounce|muslin|beadboard/i.test(f))return {fill:C.white,op:.9,dash:''};if(/grid/i.test(f))return {fill:'#cfd8e3',op:.45,dash:''};return {fill:'#f1f4f8',op:.55,dash:''};}
 
@@ -1549,7 +1558,7 @@ $('#rtabs').addEventListener('click',e=>{const b=e.target.closest('.rtab');if(b)
 function panelItem(){
   const it=selItem();
   if(!it)return `<div class="pTitle">Nothing selected</div><div class="pSub">Click any item on the plan to edit it. Pick a fixture, grip piece or set piece from the library to place it.</div>
-  <div class="grp"><h4>How this file is organized</h4><div style="font-size:12px;color:#c3c8cf;line-height:1.55">
+  <div class="grp"><h4>How this file is organized</h4><div style="font-size:12px;color:var(--text);line-height:1.55">
   <p style="margin:0 0 8px"><b>Scene</b> → one or more lighting <b>setups</b> → one or more <b>shots</b>.</p>
   <p style="margin:0 0 8px">Lights, grip, walls and set pieces live on the <b>setup</b>, so every shot in it shares them. Characters, their marks and moves, cameras, dolly track and camera moves live on each <b>shot</b>: a new shot starts as a copy of the one you're on, and changing it never touches the others.</p>
   <p style="margin:0">Tick <b>Other shots</b> in the toolbar to see the setup's other camera positions faded out, so you can check coverage and line crossing.</p></div></div>
@@ -2019,7 +2028,7 @@ async function openProjects(pick){openModal('<h3>Projects</h3><div class="empty"
 }
 $('#bProjects').onclick=()=>openProjects(false);
 $('#bHelp').onclick=()=>openModal(`<h3>How to use it</h3>
-<div style="font-size:12.5px;color:#c9ced5;line-height:1.55;margin-bottom:12px">
+<div style="font-size:12.5px;color:var(--text);line-height:1.55;margin-bottom:12px">
 <b>1. Break it down.</b> Open the library panel (top-left button or <b>[</b>) to add scenes, setups and shots, or import your shot list from the <b>Shot list</b> button. A new setup carries over the walls, set pieces, actors and power, but not the lights. For the reverse angle, use <b>Make turnaround</b> (Shot tab ▸ Manage): it copies the room, actors and lights without the camera and marks the setup <b>↺ turn</b>. You can also set any setup’s <b>Build</b> to New lighting or Turnaround. Each shot keeps its own characters and camera: <b>+ shot</b> starts from a copy of the shot you’re on, and moving, changing or deleting a character or the camera only changes that shot. Your Shotlist Sequencer’s Shot List MASTER can be pasted straight into <b>Shot list ▸ Import a shot list</b>.<br>
 <b>2. Build the room.</b> Press <b>B</b> and drag out a room — its size shows as you drag — or click once to type exact dimensions. For odd shapes use <b>W</b>: walls stay straight on their own, each wall shows its length, and you can type a length and press Enter. Each side of a room is its own wall: tap one to change or delete just that side, or double-click to select the whole room. Start a wall on another wall and they join. With a wall selected, <b>Add corner</b> bends it and <b>Cut gap</b> removes a stretch. To curve a wall, dolly track or cable, drag the round handle with the orange ring in the middle of it; drag it back to the line to straighten. <b>Roads, sidewalks, curbs, fences and hedges</b> are drawn the same way as track: pick one from the library (Set ▸ Ground & roads or Street), click point to point, press Enter, then curve any stretch with its round handle. Set the width, lanes and curb side in the bar above the plan or the Item panel, and use <b>Continue</b> to keep building it out. Doors and windows make their own opening and move with the wall. <b>Floor plan</b> (bottom bar) puts an image or PDF under the grid to trace over, and <b>Lock walls</b> keeps them still once the room is right.<br>
 <b>3. Furnish and light it.</b> Pick anything from the library and click to drop it. Furniture sits flush only when you drop it within a few inches of a wall (hold <kbd>Option</kbd>/<kbd>Alt</kbd> while dragging to place it freely), and wall-mounted pieces (TV, mirror, shelf) attach to the wall and move with it. Drop a camera on a dolly and they move as one; a dolly dropped on track lines up with it. The bar above the plan shows the selected item's size, angle and the settings you change most; <b>More…</b> opens everything.<br>
@@ -2125,7 +2134,7 @@ const sdHash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(
 function applyScriptDesk(o,withText){const IE={'INT':'INT.','EXT':'EXT.','INT/EXT':'INT./EXT.','EXT/INT':'INT./EXT.','EST':'EXT.','INT.':'INT.','EXT.':'EXT.','INT./EXT.':'INT./EXT.'};let scN=0,scU=0,shN=0,shU=0,linked=0;const chg=[],known=new Set(P.sdKnown||[]),stamp=Date.now();const byId=id=>{let f=null;P.scenes.forEach(z=>z.setups.forEach(su=>su.shots.forEach(q=>{if(q.sdId===id)f=q;})));return f;};
   o.scenes.forEach(x=>{const num=String(x.num||'').trim();if(!num)return;let sc=P.scenes.find(s=>String(s.num).toLowerCase()===num.toLowerCase());const fresh=!sc;if(!sc){sc=mkScene(num);P.scenes.push(sc);scN++;}else scU++;
     const own=fresh||sc.sd;if(x.ie&&IE[x.ie]&&(own||sc.loc==='LOCATION'))sc.ie=IE[x.ie];if(x.loc&&(own||sc.loc==='LOCATION'))sc.loc=x.loc;if(x.tod&&own)sc.tod=x.tod;if(x.syn&&(!sc.desc||sc.sdDesc===sc.desc)){sc.desc=x.syn;sc.sdDesc=x.syn;}
-    const text=withText&&typeof x.text==='string'?x.text:null;if(text!=null&&(!sc.script||sc.sdH===sdHash(sc.script))){sc.script=text;sc.sdH=sdHash(text);}sc.sd=1;
+    const text=withText&&typeof x.text==='string'?x.text:null;if(text!=null){if(!sc.script||sc.sdH===sdHash(sc.script)){if(sc.script!==text){sc.script=text;sc.sdH=sdHash(text);}}else if(text&&text!==sc.script&&sc.sdTx!==sdHash(text))chg.push({kind:'text',sc:num,text});}sc.sd=1;
     (x.setups||[]).forEach(u=>{const sn=String(u.label||'').trim();if(!sn)return;let sh=u.id?byId(u.id):null;
       if(!sh&&u.id&&known.has(u.id)){chg.push({kind:'gone',id:u.id,label:sn,sc:num});return;}
       if(sh){if(sh.sdLabel!=null&&sh.sdLabel!==sn){if(sh.num===sh.sdLabel){chg.push({kind:'renamed',from:sh.num,to:sn});sh.num=sn;}else chg.push({kind:'diff',shId:sh.id,here:sh.num,sd:sn});}}
@@ -2137,7 +2146,7 @@ function applyScriptDesk(o,withText){const IE={'INT':'INT.','EXT':'EXT.','INT/EX
       const an=ANGLES.find(a=>a.toLowerCase()===String(u.ang||'').toLowerCase());if(an&&(sh.sdAng===undefined||sh.sdAng===sh.angle)){sh.angle=an;sh.sdAng=an;}
       const mv=sdMove(u.mv);if(mv&&(sh.sdMv===undefined||sh.sdMv===sh.move)){sh.move=mv;sh.sdMv=mv;}
       if(u.lens&&!/\bmm\b|lens/i.test(sh.notes||'')){sh.notes=((sh.notes||'')+(sh.notes?'\n':'')+'Lens: '+u.lens).trim();}
-      if(text!=null&&sc.script===text&&u.e>u.s&&u.e<=text.length){sh.cover=[{s:u.s,e:u.e,t:text.slice(u.s,u.e)}];linked++;}});});
+      if(text!=null&&sc.script===text&&u.e>u.s&&u.e<=text.length){const cv=u.s+'.'+u.e+'.'+sdHash(text);if(sh.sdCv!==cv){sh.cover=[{s:u.s,e:u.e,t:text.slice(u.s,u.e)}];sh.sdCv=cv;}linked++;}});});
   if(o.credit){P.credits=P.credits||{};const m=/Directed by ([^·•|]+)/i.exec(o.credit);if(m&&!P.credits.director)P.credits.director=m[1].trim();}
   if(Array.isArray(o.ids)){const live=new Set(o.ids);const log=o.shotLog||[];P.scenes.forEach(z=>z.setups.forEach(su=>su.shots.forEach(q=>{if(!q.sdId||live.has(q.sdId))return;const e=log.filter(x=>x.id===q.sdId||(x.ids||[]).includes(q.sdId)).pop();const f=e&&e.kind==='merge'&&e.toId!==q.sdId?{kind:'merged',to:e.to,toId:e.toId,where:e.where||''}:e&&e.kind==='cut'?{kind:'cut',where:e.where||''}:{kind:'gone'};q.sdFlag=f;chg.push({kind:'flag',shId:q.id,label:q.num,sc:z.num,setup:su.name,flag:f});})));}
   P.sdKnown=[...known];return {scN,scU,shN,shU,linked,chg};}
@@ -2186,8 +2195,9 @@ function openSDChanges(r){const o=r.o;const all=o.scenes.flatMap(x=>(x.setups||[
         return `<div class="sdChg"><div><b>Shot ${esc(c.label)}</b> · Sc ${esc(c.sc)} · ${esc(c.setup)}<div class="pSub" style="margin:2px 0 0">${what}. The setup is kept as it is.${tgt&&!tgtFree?` ${esc(tgt.label)} is already linked to another shot here.`:''}</div></div><div class="sdChgB">${tgtFree?`<button class="btn sm pri" data-rl="${i}" data-to="${esc(tgt.id)}">Relink to ${esc(tgt.label)}</button>`:''}<select class="in" data-rls="${i}"><option value="">Relink to…</option>${opts.filter(a=>!tgtFree||a.id!==tgt.id).map(a=>`<option value="${esc(a.id)}">${esc(a.label)} · Sc ${esc(a.sc)}</option>`).join('')}</select><button class="btn sm" data-keep="${i}">Keep unlinked</button></div></div>`;}
       if(c.kind==='renamed')return `<div class="sdChg"><div><b>${esc(c.from)}</b> is now <b>${esc(c.to)}</b> in Script Desk, so it’s renamed here too.</div><div class="sdChgB"><button class="btn sm" data-ok="${i}">OK</button></div></div>`;
       if(c.kind==='diff')return `<div class="sdChg"><div>You call it <b>${esc(c.here)}</b> here; Script Desk calls it <b>${esc(c.sd)}</b>.</div><div class="sdChgB"><button class="btn sm" data-use="${i}">Use ${esc(c.sd)}</button><button class="btn sm" data-ok="${i}">Keep ${esc(c.here)}</button></div></div>`;
+      if(c.kind==='text')return `<div class="sdChg"><div>Script Desk has new pages for <b>scene ${esc(c.sc)}</b>, but the text here was edited by hand, so it wasn’t replaced.</div><div class="sdChgB"><button class="btn sm" data-tx="${i}">Use Script Desk’s pages</button><button class="btn sm" data-txk="${i}">Keep the text here</button></div></div>`;
       if(c.kind==='gone')return `<div class="sdChg"><div><b>${esc(c.label)}</b> · Sc ${esc(c.sc)} is in Script Desk, but you removed it here, so it wasn’t added back.</div><div class="sdChgB"><button class="btn sm" data-back="${i}">Add back</button><button class="btn sm" data-ok="${i}">Leave it out</button></div></div>`;return '';};
-    openModal(`<h3>Changed since your last import</h3><div class="pSub">${esc(o.title||'')}${o.draft?' · '+esc(o.draft):''}. Shots are matched by their link to Script Desk, not by name, so a shot you renumber here stays linked. Nothing here deletes a setup.</div>
+    openModal(`<h3>${window.SPJ&&SPJ.id?'Changed in Script Desk':'Changed since your last import'}</h3><div class="pSub">${esc(o.title||'')}${o.draft?' · '+esc(o.draft):''}. Shots are matched by their link to Script Desk, not by name, so a shot you renumber here stays linked. Nothing here deletes a setup.</div>
       ${rows.map(c=>line(c,r.chg.indexOf(c))).join('')||'<p>All sorted.</p>'}
       ${only.length?`<div class="pSub" style="margin-top:12px"><b>Shot Plot only:</b> ${esc(only.join(', '))}. These were added here and stay as they are.</div>`:''}
       <div class="mFoot"><button class="btn pri" id="sdChgDone">Done</button></div>`);
@@ -2196,12 +2206,13 @@ function openSDChanges(r){const o=r.o;const all=o.scenes.flatMap(x=>(x.setups||[
       P.scenes.forEach(sc=>sc.setups.forEach(su=>{su.shots=su.shots.filter(q=>!(q!==f.sh&&q.sdId===id&&q.sdNew&&!q.items.length&&!q.notes&&su.shots.length>1));}));
       f.sh.sdId=id;f.sh.num=t.label;f.sh.sdLabel=t.label;f.sh.sd=1;delete f.sh.sdFlag;delete f.sh.sdUnlinked;c.done=1;changed();draw();};
     mb.onchange=e=>{const s2=e.target.closest('[data-rls]');if(s2&&s2.value)relink(r.chg[+s2.dataset.rls],s2.value);};
-    mb.onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=r.chg[+(b.dataset.rl||b.dataset.keep||b.dataset.ok||b.dataset.use||b.dataset.back)];
+    mb.onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=r.chg[+(b.dataset.rl||b.dataset.keep||b.dataset.ok||b.dataset.use||b.dataset.back||b.dataset.tx||b.dataset.txk)];
       if(b.id==='sdChgDone'){closeModal();openShotList();setTimeout(fit,50);return;}if(!c)return;
       if(b.dataset.rl!=null){relink(c,b.dataset.to);return;}
       if(b.dataset.keep!=null){const f=sdFind(q=>q.id===c.shId);if(f){snap();delete f.sh.sdId;delete f.sh.sdFlag;delete f.sh.sdLabel;f.sh.sd=0;f.sh.sdUnlinked=1;changed();}c.done=1;draw();return;}
       if(b.dataset.use!=null){const f=sdFind(q=>q.id===c.shId);if(f){snap();f.sh.num=c.sd;changed();}c.done=1;draw();return;}
       if(b.dataset.back!=null){P.sdKnown=(P.sdKnown||[]).filter(x=>x!==c.id);const r2=importScriptDesk(o);c.done=1;if(r2&&!r2.err)toast(`${c.label} added back`);draw();return;}
+      if(b.dataset.tx!=null||b.dataset.txk!=null){const sc=P.scenes.find(s=>String(s.num).toLowerCase()===String(c.sc).toLowerCase());if(sc){snap();if(b.dataset.tx!=null){sc.script=c.text;sc.sdH=sdHash(c.text);delete sc.sdTx;if(window.SPJ&&SPJ.id)spApplyLink();}else sc.sdTx=sdHash(c.text);changed();}c.done=1;draw();return;}
       if(b.dataset.ok!=null){c.done=1;draw();}};};
   draw();}
 $('#bShotList').onclick=openShotList;
@@ -2829,7 +2840,7 @@ $('#calc').addEventListener('click',e=>{const b=e.target.closest('[data-dofsub],
 {const _gl=gripLabel;gripLabel=function(it){let t=_gl(it);if(it.t==='bounce'&&it.fabric&&it.size&&String(it.fabric).indexOf(it.size)===0)t=t.replace(it.size+' ','');return t;};}
 
 // ---- Light / dark mode ----
-function uiC(){return document.documentElement.dataset.theme==='light'?Object.assign({},THEMES.paper,{hot:'#b45309'}):THEMES.dark;}
+function uiC(){return document.documentElement.dataset.theme==='light'?Object.assign({},THEMES.paper,{hot:'#bd5103'}):THEMES.dark;}
 function setTheme(t){if(t==='light')document.documentElement.dataset.theme='light';else delete document.documentElement.dataset.theme;try{localStorage.setItem('lp.theme',t);}catch(e){}renderLib();renderCanvas();}
 (function(){let t='dark';try{t=localStorage.getItem('lp.theme')||'dark';}catch(e){}if(t==='light')document.documentElement.dataset.theme='light';})();
 $('#bTheme').onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
@@ -8060,7 +8071,10 @@ function spIds(){const s=new Set();(P.scenes||[]).forEach(sc=>{s.add(sc.id);sc.s
 function spFixIds(before){(P.scenes||[]).forEach(sc=>{if(!before.has(sc.id))sc.id='c'+String(sc.num).replace(/[^\w]/g,'_');
   sc.setups.forEach(su=>{const isNew=!before.has(su.id);if(isNew){su.id='g'+sc.id+'_'+String(su.name).replace(/[^\w]/g,'_');su.items.forEach((x,k)=>x.id=su.id+'_'+k);}
     su.shots.forEach(h=>{if(!before.has(h.id)&&h.sdId){h.id='h'+h.sdId;(h.items||[]).forEach((x,k)=>x.id=h.id+'_'+k);}delete h.sdNew;});});});}
-function spApplyLink(){if(!SPJ.link||!SPCAN.edit)return null;const before=spIds();let r=null;try{r=applyScriptDesk(SPJ.link,false);}catch(e){console.error(e);return null;}spFixIds(before);normalize(P);return r;}
+// the link doc plus its page parts (t0, t1…), all stamped with the same th
+function spLinkFrom(m){const l=m.get('link');if(!l||!l.j)return null;if(!l.th||!l.tn)return {j:l.j,th:'',texts:null};let s='';for(let k=0;k<l.tn;k++){const p=m.get('t'+k);if(!p||p.th!==l.th)return {j:l.j,th:'',texts:null,wait:true};s+=p.j;}try{return {j:l.j,th:l.th,texts:JSON.parse(s)};}catch(e){return {j:l.j,th:'',texts:null,wait:true};}}
+function spUseLink(x){SPJ.linkJ=x.j;SPJ.linkTH=x.th;SPJ.texts=x.texts;try{SPJ.link=JSON.parse(x.j);}catch(e){SPJ.link=null;}}
+function spApplyLink(){if(!SPJ.link||!SPCAN.edit)return null;const before=spIds();let r=null;const T=SPJ.texts;const o=T?Object.assign({},SPJ.link,{scenes:SPJ.link.scenes.map(x=>Object.assign({},x,{text:T[x.num]}))}):SPJ.link;try{r=applyScriptDesk(o,!!T);if(r)r.o=o;}catch(e){console.error(e);return null;}spFixIds(before);normalize(P);return r;}
 
 /* ---- saving ---- */
 async function spPush(){if(!SPJ.id||SPJ.loading)return true;if(SPJ.pushing){SPJ.again=true;return true;}SPJ.pushing=true;
@@ -8086,12 +8100,12 @@ function spApply(){if(!SPJ.id||SPJ.loading)return;const keys=new Set([...SPJ.doc
 function spWatch(ref,fn){const off=ref.onSnapshot(fn,()=>{});SPJ.unsub.push(off);return off;}
 
 /* ---- opening and closing ---- */
-function spClose(quiet){SPJ.unsub.forEach(f=>{try{f();}catch(e){}});SPJ.unsub=[];SPJ.id=null;SPJ.doc=null;SPJ.docs=new Map();SPJ.last=new Map();SPJ.link=null;SPJ.linkJ='';SPJ.pc=[];SPJ.props=[];SPJ.chg=null;lsSet('lplot.lastpj',null);document.body.classList.remove('spOn','spRo','spRc');spChrome();}
+function spClose(quiet){SPJ.unsub.forEach(f=>{try{f();}catch(e){}});SPJ.unsub=[];SPJ.id=null;SPJ.doc=null;SPJ.docs=new Map();SPJ.last=new Map();SPJ.link=null;SPJ.linkJ='';SPJ.linkTH='';SPJ.texts=null;SPJ.pc=[];SPJ.props=[];SPJ.chg=null;lsSet('lplot.lastpj',null);document.body.classList.remove('spOn','spRo','spRc');spChrome();}
 async function spOpen(pid){if(!ACCT_UID){toast('Sign in to open team projects');return false;}if(dirty&&!SPJ.id){await doSave();}spClose(true);
   setStat('busy','Opening the project…');SPJ.loading=true;SPJ.id=pid;
   try{SPJ.doc=await spGet('projects/'+pid);if(!SPJ.doc||!(SPJ.doc.memberIds||[]).includes(ACCT_UID)||spRole()==='n')throw {code:'no-access'};
     SPJ.did=SPJ.doc.cur||((SPJ.doc.drafts||[]).slice(-1)[0]||{}).id;
-    const lk=await spGet(`${spP()}/drafts/${SPJ.did}/lk/link`).catch(()=>null);SPJ.linkJ=lk&&lk.j||'';SPJ.link=SPJ.linkJ?JSON.parse(SPJ.linkJ):null;
+    const lkm=new Map();try{(await spDB().collection(`${spP()}/drafts/${SPJ.did}/lk`).get()).docs.forEach(d=>lkm.set(d.id,d.data()));}catch(e){}const lx=spLinkFrom(lkm);if(lx)spUseLink(lx);else{SPJ.linkJ='';SPJ.linkTH='';SPJ.texts=null;SPJ.link=null;}
     SPJ.docs=new Map();(await spGetAll(spP()+'/plot')).forEach(([p,v])=>SPJ.docs.set(p,spDec(v)));
     const fresh=!SPJ.docs.size;P=fresh?{v:1,title:SPJ.doc.title||'Untitled',settings:{volts:120,breaker:20},scenes:[]}:spBuild(SPJ.docs);
     SPJ.last=new Map();for(const [p,v] of SPJ.docs)SPJ.last.set(p,JSON.stringify(v));
@@ -8105,7 +8119,7 @@ function spListen(){const db=spDB();
   spWatch(db.doc(spP()),s=>{if(!s.exists)return;const d=s.data();const was=JSON.stringify((SPJ.doc&&SPJ.doc.members||{})[ACCT_UID]);SPJ.doc=d;if(!(d.memberIds||[]).includes(ACCT_UID)||spRole()==='n'){toast('You no longer have access to this project.');spClose();newProject(true);return;}
     if(JSON.stringify(d.members[ACCT_UID])!==was||d.cur!==SPJ.did){spOpen(SPJ.id);return;}spChrome();});
   spWatch(db.collection(spP()+'/plot'),q=>{const seen=new Set();let ch=false;q.docs.forEach(d=>{const p=spP()+'/plot/'+d.id;seen.add(p);const v=spDec(d.data());if(JSON.stringify(SPJ.docs.get(p))!==JSON.stringify(v)){SPJ.docs.set(p,v);ch=true;}});for(const p of [...SPJ.docs.keys()])if(!seen.has(p)){SPJ.docs.delete(p);ch=true;}if(ch)spQueue();});
-  spWatch(db.doc(`${spP()}/drafts/${SPJ.did}/lk/link`),s=>{const j=s.exists?s.data().j:'';if(!j||j===SPJ.linkJ)return;SPJ.linkJ=j;try{SPJ.link=JSON.parse(j);}catch(e){return;}if(!SPCAN.edit)return;if(SPJ.qt){clearTimeout(SPJ.qt);SPJ.qt=null;spApply();}snap();const r=spApplyLink();changed(true);if(r&&r.chg&&r.chg.length)spNotice(r);});
+  spWatch(db.collection(`${spP()}/drafts/${SPJ.did}/lk`),q=>{const m=new Map();q.docs.forEach(d=>m.set(d.id,d.data()));const x=spLinkFrom(m);if(!x||x.wait)return;if(x.j===SPJ.linkJ&&x.th===(SPJ.linkTH||''))return;spUseLink(x);if(!SPCAN.edit)return;if(SPJ.qt){clearTimeout(SPJ.qt);SPJ.qt=null;spApply();}snap();const r=spApplyLink();changed(true);if(r&&r.chg&&r.chg.length)spNotice(r);});
   spWatch(db.collection(spP()+'/pc'),q=>{SPJ.pc=q.docs.map(d=>Object.assign({id:d.id},d.data(),spDec({j:d.data().j}))).filter(c=>c.su);renderTree();if(V.rightTab==='comments')renderPanel();spPins();});
   spWatch(db.collection(spP()+'/props'),q=>{SPJ.props=q.docs.map(d=>Object.assign({id:d.id},d.data(),{d:spDec({j:d.data().j})}));spSettle();});}
 function spNotice(r){SPJ.chg=r;spChrome();}
@@ -8122,7 +8136,7 @@ function spChrome(){document.body.classList.toggle('spOn',!!SPJ.id);document.bod
 
 /* ---- shot changes made here: straight into Script Desk if you edit both, otherwise proposed ---- */
 const spSuPath=id=>`${spP()}/drafts/${SPJ.did}/su/${id}`;
-async function spLinkWrite(fn){if(!SPJ.link)return;fn(SPJ.link);SPJ.link.ids=SPJ.link.scenes.flatMap(s=>(s.setups||[]).map(u=>u.id));const j=JSON.stringify(SPJ.link);SPJ.linkJ=j;try{await spDB().doc(`${spP()}/drafts/${SPJ.did}/lk/link`).set({j,at:Date.now()});}catch(e){}}
+async function spLinkWrite(fn){if(!SPJ.link)return;fn(SPJ.link);SPJ.link.ids=SPJ.link.scenes.flatMap(s=>(s.setups||[]).map(u=>u.id));const j=JSON.stringify(SPJ.link);SPJ.linkJ=j;try{await spDB().doc(`${spP()}/drafts/${SPJ.did}/lk/link`).set({j,at:Date.now()},{merge:true});}catch(e){}}
 const spLinkScene=num=>SPJ.link&&SPJ.link.scenes.find(s=>String(s.num).toLowerCase()===String(num).toLowerCase());
 async function spDirect(kind,sc,sh){const me=ACCT_UID;
   if(kind==='rename'){const s=await spGet(spSuPath(sh.sdId));if(!s)return false;const u=JSON.parse(s.j);u.label=sh.num;u.auto=false;const was=sh.sdLabel;sh.sdLabel=sh.num;try{await CWAIT(spDB().doc(spSuPath(sh.sdId)).set({j:JSON.stringify(u)}));await spLinkWrite(L=>L.scenes.forEach(x=>(x.setups||[]).forEach(v=>{if(v.id===sh.sdId)v.label=sh.num;})));}catch(e){sh.sdLabel=was;throw e;}return true;}
