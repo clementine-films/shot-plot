@@ -440,6 +440,8 @@ body.spRo #libWrap,body.spRo #tools,body.spRo .addMini{display:none!important}
 :root[data-theme="light"] [fill="#f2a93b"]{fill:#bd5103}
 :root[data-theme="light"] ::placeholder{color:#111!important;opacity:1}
 .spNew{display:inline-block;margin-left:5px;background:#bd5103;color:#fff;border-radius:6px;padding:0 5px;font-size:9.5px;font-weight:700;line-height:15px;vertical-align:1px}
+.wmBox{border:1px solid var(--line);border-left:3px solid #bd5103;border-radius:8px;padding:9px 12px;margin:6px 0 12px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:12.5px;color:var(--text)}
+.wmBox b{width:100%}.wmBox label{display:flex;align-items:center;gap:6px}.wmBox select.in{width:auto}.wmNote{width:100%;font-size:12px}
 </style>
 </head>
 <body>
@@ -7717,7 +7719,7 @@ function pageFrame(X,title,right,sub,pg){const T=pageTheme(X);const Wd=1650,Ht=1
   const head=`<rect x="0" y="0" width="${Wd}" height="${creditLine()?100:86}" fill="${T.head}"/>`+txt(30,38,fitTitle(P.title).t,{size:fitTitle(P.title).s,gar:1,c:'#fff'})+(creditLine()?txt(30,90,creditLine(),{size:13,c:'#ffffff'}):'')+txt(30,65,sub,{size:17,gar:1,c:'#f0935a'})
     +txt(Wd/2,74,pg,{size:12,c:'#ffffff',anchor:'middle'})
     +txt(Wd-30,38,title,{size:30,gar:1,c:'#fff',anchor:'end'})+txt(Wd-30,64,right,{size:13,c:'#ffffff',anchor:'end'});
-  const foot=cfBadge(Ht)+txt(282,Ht-14,'Planning reference for placement only. Not an exact representation of the lighting or framing on set.',{size:11,c:T.sub});
+  const foot=(/^Contents/.test(title)?'':cfBadge(Ht))+txt(282,Ht-14,'Planning reference for placement only. Not an exact representation of the lighting or framing on set.',{size:11,c:T.sub});
   const wrap=inner=>`<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Ht}" viewBox="0 0 ${Wd} ${Ht}"><defs><style>${BRANDFF}</style></defs><rect width="${Wd}" height="${Ht}" fill="${T.bg}"/>${head}${inner}${foot}</svg>`;
   return {T,txt,wrap};}
 function contentsSVG(X,plan,part){const {pages,rows}=plan;const total=pages.length;const nc=pages.filter(p=>p.kind==='contents').length;
@@ -7771,7 +7773,7 @@ async function makeExportPDF(X,onPage){const plan=exportPlan(X);const {pages}=pl
     else if(p.kind==='setup')svg=buildSheet(p.sc,p.su,setupShot(p.su),Object.assign({},X,{ghost:false,_pg:pg}));
     else if(p.kind==='cont')svg=contSVG(X,p,pg);
     else svg=buildSheet(p.sc,p.su,p.sh,Object.assign({},X,{_pg:pages.length>1?pg:''}));
-    const cv=await svgImg(svg,sc);const j=await canvasJpeg(cv,.86);j.links=links;out.push(j);await new Promise(r=>setTimeout(r,0));}
+    const cv=await svgImg(svg,sc);try{await spWm(cv,p,X);}catch(e){console.error(e);}const j=await canvasJpeg(cv,.86);j.links=links;out.push(j);await new Promise(r=>setTimeout(r,0));}
   return {blob:await buildPDF(out,P.title+' — Shot plot'),plan};}
 async function runExport(){const X=xo();
   if(X.format==='pdf'){const rows=exportRows(X);if(!rows.length){toast('No shots chosen');return;}
@@ -8261,6 +8263,39 @@ async function spSnapDaily(){if(!SPJ.id||!SPCAN.edit)return;const key='lplot.sna
   ch.forEach((c,k)=>b.set(spDB().doc(`${spP()}/snap/${SPDAY()}_plot_${k}`),{date:SPDAY(),label:'',part:'plot',k,of:ch.length,did:SPJ.did||'',at,by:ACCT_UID,byN:spName(),cnt:{setups:n},j:c}));
   try{await CWAIT(b.commit());}catch(e){/* someone already kept today's */}}
 {const _o=spOpen;spOpen=async function(){const ok=await _o.apply(this,arguments);if(ok)setTimeout(()=>{spSnapDaily();renderTree();},1500);return ok;};}
+
+/* ---- Watermarks on shot sheet PDFs: the seal on the contents cover or light across every sheet; "Prepared for" on the cover ---- */
+function spWmCfg(){const c=Object.assign({seal:'off',prep:false,bw:false,name:''},lsGet('sdesk.wm')||{});if(c.seal==='cover')c.seal='stamp';if(SPJ.id&&!SPCAN.edit)c.prep=true;return c;}
+function spMem(){return SPJ.id&&SPJ.doc?(SPJ.doc.members||{})[ACCT_UID]||{}:null;}
+function spIsOwner(){return !!(SPJ.id&&SPJ.doc&&(SPJ.doc.owners||[]).includes(ACCT_UID));}
+function spDL(){if(!SPJ.id||spIsOwner())return 'y';const m=spMem()||{};return m.dl?m.dl:(m.sd==='v'?'v':'y');}
+function spCanName(){return !SPJ.id||SPCAN.edit;}
+function spWmName(){if(spCanName()){const n=SPJ.id?lsGet('sdesk.wm.name.'+SPJ.id):(lsGet('sdesk.wm')||{}).name;if(n&&String(n).trim())return String(n).trim();}const m=spMem();if(m&&m.name)return m.name;return ACCT_UID?spName():'';}
+const SPWM_IMG={};
+function spWmImg(f){if(SPWM_IMG[f])return SPWM_IMG[f];return SPWM_IMG[f]=new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=f;});}
+async function spWm(cv,p,X){const c=spWmCfg();const g=cv.getContext('2d');const W=cv.width,H=cv.height;const bw=c.bw?'_bw':'';const cover=p.kind==='contents'&&!p.part;
+  g.save();g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='multiply';
+  if(c.seal==='pages'){const I=await spWmImg(`wm_closed${bw}_r14.png`);const s=H*.74;g.globalAlpha=c.bw?.15:.28;g.drawImage(I,(W-s)/2,(H-s)/2,s,s);}
+  else if(cover&&(c.seal==='stamp'||c.seal==='open')){const I=await spWmImg(c.seal==='open'?`wm_open${bw}.png`:`wm_closed${bw}_r11.png`);const s=H*.46,h=s*I.height/I.width;g.globalAlpha=c.bw?.9:.95;g.drawImage(I,W-W*.065-s,H-H*.08-h,s,h);}
+  g.restore();
+  const who=spWmName();if(cover&&c.prep&&who){const d=new Date();const t=`Prepared for ${who} · ${d.getMonth()+1}/${d.getDate()}/${String(d.getFullYear()).slice(2)} · CF`;
+    g.save();g.setTransform(1,0,0,1,0,0);g.fillStyle='#ffffff';g.font=`700 ${Math.round(H*.0125)}px Lato, Helvetica, Arial, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(t,W/2,H*.022);g.restore();}}
+// teammates who can't edit always get the contents cover, with their name on it
+{const _xo=xo;xo=function(){const X=_xo.apply(this,arguments);if(SPJ.id&&!SPCAN.edit)X.contents=true;return X;};}
+{const _re=runExport;runExport=async function(){if(SPJ.id&&spDL()==='v'){toast('The project’s owners have set you to view only, so exports are off.',6000);return;}
+  const X=xo();if(X.format==='pdf'&&spWmCfg().seal!=='off'){try{const c=spWmCfg(),bw=c.bw?'_bw':'';await spWmImg(c.seal==='pages'?`wm_closed${bw}_r14.png`:c.seal==='open'?`wm_open${bw}.png`:`wm_closed${bw}_r11.png`);}catch(e){}}return _re.apply(this,arguments);};}
+// the Watermark box at the top of Export shot sheets
+function spWmBox(){const c=spWmCfg(),lock=SPJ.id&&!SPCAN.edit;return `<div class="wmBox"><b>Watermark on PDFs</b>
+  <label>Seal <select class="in" id="spWmSeal">${[['off','Off'],['stamp','Stamp on the contents cover · closed can'],['open','Stamp on the contents cover · open can'],['pages','Light seal across every sheet']].map(([k,l])=>`<option value="${k}" ${c.seal===k?'selected':''}>${l}</option>`).join('')}</select></label>
+  <label class="chk"><input type="checkbox" id="spWmPrep" ${c.prep?'checked':''} ${lock?'disabled':''}> “Prepared for … · date · CF” on the contents cover</label>
+  ${spCanName()?`<label>Name <input class="in" id="spWmName" value="${esc(spWmName())}" placeholder="Who it’s for" style="width:150px"></label>`:`<span>for ${esc(spWmName()||'you')}</span>`}
+  <label class="chk"><input type="checkbox" id="spWmBw" ${c.bw?'checked':''}> Printing in black and white</label>
+  <div class="wmNote">${lock?'Your exports always start with the contents page, with your name on it.':'The cover stamp and “Prepared for” go on the contents page, so include it (further down). The light seal goes on every sheet.'}</div></div>`;}
+{const _om=openModal;openModal=function(){const r=_om.apply(this,arguments);const mb=$('#modalBox');const h=mb&&mb.querySelector('h3');
+  if(h&&/^Export shot sheets/.test(h.textContent)&&!mb.querySelector('.wmBox')){h.insertAdjacentHTML('afterend',spWmBox());
+    mb.querySelector('.wmBox').addEventListener('change',e=>{e.stopPropagation();const c=lsGet('sdesk.wm')||{};c.seal=$('#spWmSeal').value;c.bw=$('#spWmBw').checked;if(!(SPJ.id&&!SPCAN.edit))c.prep=$('#spWmPrep').checked;
+      const nm=$('#spWmName');if(nm){if(SPJ.id)lsSet('sdesk.wm.name.'+SPJ.id,nm.value);else c.name=nm.value;}lsSet('sdesk.wm',c);},true);}
+  return r;};}
 
 (SHARE_ID?bootShare():boot()).then(()=>{resize();fit();});
 resize();
