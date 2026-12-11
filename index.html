@@ -2749,6 +2749,10 @@ function layoutLabels(L,items,o){if(!L||!L.labels||o.ghost||L.labels.indexOf('da
   [...root.getElementsByTagName('text')].forEach(t=>{if(!inUnit.has(t)&&!inTransformed(t))fixed.push(textBox(t));});
   [...root.getElementsByTagName('circle')].forEach(c=>{if(inTransformed(c))return;const r=+c.getAttribute('r')||0,x=+c.getAttribute('cx')||0,y=+c.getAttribute('cy')||0;if(r>0&&r<2)fixed.push({x0:x-r,x1:x+r,y0:y-r,y1:y+r});});
   (items||[]).forEach(it=>{const Lb=LIB[it.t];if(!Lb||it.t==='line')return;const r=Lb.kind==='light'?(Lb.s||1)*.6:Lb.kind==='talent'?.75:Lb.kind==='camera'?.9:0;if(r)fixed.push({x0:it.x-r,x1:it.x+r,y0:it.y-r,y1:it.y+r});});
+  // The Grove's copy (o.grv): walls, set pieces, grip and stands also keep labels off them
+  if(o.grv)(items||[]).forEach(it=>{if(it.t==='line'){if(it.kind!=='wall'&&it.kind!=='track')return;const P2=it.pts||[];for(let i=1;i<P2.length;i++){const a=P2[i-1],b=P2[i],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/.4));for(let k=0;k<=n;k++){const x=a.x+(b.x-a.x)*k/n,y=a.y+(b.y-a.y)*k/n;fixed.push({x0:x-.35,x1:x+.35,y0:y-.35,y1:y+.35});}}return;}
+    const Lb=LIB[it.t];if(!Lb)return;if(Lb.kind==='set'||it.w){try{const e=itemExtent(it);fixed.push({x0:e.cx-e.rx,x1:e.cx+e.rx,y0:e.cy-e.ry,y1:e.cy+e.ry});}catch(x){}return;}
+    if(Lb.kind==='grip'||Lb.kind==='camgear'){const r=1.1*(typeof szOf==='function'?szOf(it):1);fixed.push({x0:it.x-r,x1:it.x+r,y0:it.y-r,y1:it.y+r});}});
   const placed=[];const score=b=>{let s=0;for(const f of fixed)s+=ovl(b,f);for(const f of placed)s+=ovl(b,f)*1.5;return s;};
   order.sort((a,b)=>b.p-a.p).forEach(u=>{const bs=u.els.map(textBox);const U={x0:Math.min(...bs.map(b=>b.x0)),x1:Math.max(...bs.map(b=>b.x1)),y0:Math.min(...bs.map(b=>b.y0)),y1:Math.max(...bs.map(b=>b.y1))};
     const W=U.x1-U.x0,H=U.y1-U.y0,cx=(U.x0+U.x1)/2,cy=(U.y0+U.y1)/2,area=Math.max(W*H,1e-6);const it=o.byId&&o.byId[u.id];let t=null,best=Infinity;
@@ -8329,13 +8333,43 @@ const GV={sent:{},t:0,busy:false,again:false,prods:null,prodsAt:0};
 const gvKey=()=>(window.SPJ&&SPJ.id)?'t_'+SPJ.id:projId;
 function gvHash(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193);}return (h>>>0).toString(36)+'.'+s.length.toString(36);}
 // what the plan diagram is drawn from: the setup's items, every shot's cameras and moves, the floor plan, names
-function gvSetupHash(sc,su){return gvHash(JSON.stringify([sc.num,sceneHeading(sc),su.name,su.items,su.plan||null,(su.shots||[]).map(s=>[s.num,s.items,s.hide||null]),P.settings||null]));}
-function gvSvg(sc,su){const X=Object.assign({},xo(),{layout:'diagram',theme:'paper',header:false,ghost:false,labels:'auto',grid:true,beams:true,dims:true,blocking:true,grip:true,power:true});return buildSheet(sc,su,setupShot(su),X);}
-function gvPng(svg){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
-  img.onload=()=>{const out=[];for(const k of [1.25,1]){const c=document.createElement('canvas');c.width=Math.round(1650*k);c.height=Math.round(1275*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.scale(k,k);x.drawImage(img,0,0,1650,1275);
-      const p=c.toDataURL('image/png');if(p.length<=450000){out.push({u:p,w:c.width,h:c.height});break;}
-      let ok=null;for(const q of [.92,.86,.8]){const j=c.toDataURL('image/jpeg',q);if(j.length<=450000){ok={u:j,w:c.width,h:c.height};break;}}if(ok){out.push(ok);break;}}
-    URL.revokeObjectURL(url);out.length?res(out[0]):rej('big');};
+// what the diagram is drawn from: the setup, its shots, the floor plan, names, and the person's view choices
+// (Sizes, Labels, Layers, Eyelines, Distances on tape marks, the scene's "Show the 180° line") — unticked = left out
+function gvView(sc){let l180=true;try{l180=lineCfg(sc).show;}catch(e){}return {dims:!!V.dims,labels:V.labels,hid:LAYERS.filter(([k])=>HID[k]).map(([k])=>k),eye:typeof OV!=='undefined'?!!OV.eyelines:true,md:typeof OV!=='undefined'?!!OV.markDist:true,l180};}
+function gvSetupHash(sc,su){return gvHash(JSON.stringify([sc.num,sceneHeading(sc),su.name,su.items,su.plan||null,(su.shots||[]).map(s=>[s.num,s.items,s.hide||null]),P.settings||null,sc.line180||null,gvView(sc),2]));}
+// The Grove's copy of the plan diagram (agreed Dec 11, 11:36 AM): cropped to the set, its lights and everything labelled;
+// lines and labels drawn larger; no light washes and no grid; labels never dropped (they move out of each other's way,
+// with leader lines); wall sizes, distances and the scale bar kept. Anything unticked in the view is left out.
+function gvWith(sc,su,fn){const keep={sc:V.sceneId,su:V.setupId,sh:V.shotId,beams:V.beams};V.sceneId=sc.id;V.setupId=su.id;V.shotId=(su.shots[0]||{}).id||null;
+  const o=window.__expSu,o2=window.__expSc,o3=window.__X;try{return fn();}finally{V.sceneId=keep.sc;V.setupId=keep.su;V.shotId=keep.sh;window.__expSu=o;window.__expSc=o2;window.__X=o3;}}
+function gvSvg(sc,su){return gvWith(sc,su,()=>{const vw=gvView(sc);const C=THEMES.paper;const sh=setupShot(su);
+  const X=Object.assign({},xo(),{layout:'diagram',theme:'paper',grid:false,beams:false,dims:vw.dims,labels:'full',ghost:false,eyelines:vw.eye,markDist:vw.md,itemNotes:'plot',revClouds:false,focusDim:false});
+  window.__expSu=su;window.__expSc=sc;window.__X=X;
+  let items=sheetItems(su,sh,X);if(vw.hid.length)items=items.filter(layerShown);const nums=lightNumbers(items);
+  const b0=bbox(items,2);const w0=Math.max(8,b0.x1-b0.x0),h0=Math.max(6,b0.y1-b0.y0);const s=1700/Math.max(w0,h0);const K=1.5;const px=K/s;
+  // the 180° line follows the scene's own "Show the line on the plot"; the crop is measured without it (it runs on for 40 ft)
+  const draw=show=>{const had=Object.prototype.hasOwnProperty.call(sc,'line180'),line=sc.line180;if(!show){try{sc.line180=Object.assign({},lineCfg(sc),sc.line180||{},{show:false});delete sc.line180.labs;}catch(e){}}
+    try{return assemble(renderItems(items,{C,px,nums,beams:false,labels:vw.labels==='min'?'min':'full',dims:vw.dims,tag:'sheet',grv:true}))+sheetPlotExtras(su,sh,items,X,{C,px});}
+    finally{if(!show){if(had)sc.line180=line;else delete sc.line180;}}};
+  const g=draw(vw.l180),gm=vw.l180?draw(false):g;
+  // crop to what was actually drawn, labels included
+  const ns='http://www.w3.org/2000/svg';const box=document.createElementNS(ns,'svg');box.setAttribute('style','position:absolute;left:-99999px;top:0;width:10px;height:10px;visibility:hidden');
+  box.setAttribute('viewBox',`${b0.x0} ${b0.y0} ${w0} ${h0}`);box.innerHTML=`<g>${gm}</g>`;document.body.appendChild(box);let bb;try{bb=box.firstChild.getBBox();}catch(e){bb={x:b0.x0,y:b0.y0,width:w0,height:h0};}box.remove();
+  const m=24*px,E=1.5;// lines that run off the set (the 180° line, cable runs) are cut 2.5 ft past what's on the plan
+  let x0=Math.max(bb.x,b0.x0-E)-m,y0=Math.max(bb.y,b0.y0-E)-m,x1=Math.min(bb.x+bb.width,b0.x1+E)+m,y1=Math.min(bb.y+bb.height,b0.y1+E)+m;
+  // scale bar and plan north, under the drawing
+  const T=(x,y,t,o)=>`<text x="${x}" y="${y}" font-family="${C.font}" font-size="${(o&&o.sz||11)*px}" font-weight="${o&&o.b?700:400}" fill="#111" ${o&&o.a?`text-anchor="${o.a}"`:''}>${esc(t)}</text>`;
+  const nice=[1,2,5,10,15,20,25,50];const want=(x1-x0)*.22;const Lf=nice.slice().reverse().find(f=>f<=want)||1;const by=y1+8*px;
+  let foot=`<rect x="${x0+m}" y="${by}" width="${Lf}" height="${6*px}" fill="#111"/>`+T(x0+m,by+20*px,'0',{a:'middle'})+T(x0+m+Lf,by+20*px,Lf+' ft',{a:'middle',b:1});
+  let N=0;try{N=northFor(sc,su);}catch(e){}const nx=x1-m-10*px,ny=by+8*px,r=9*px,v=a=>({x:Math.sin(a*D2R),y:-Math.cos(a*D2R)}),n=v(N);
+  foot+=`<circle cx="${nx}" cy="${ny}" r="${r}" fill="none" stroke="#111" stroke-width="${1.2*px}"/><path d="M${nx+n.x*r} ${ny+n.y*r} L${nx-n.y*3*px} ${ny+n.x*3*px} L${nx+n.y*3*px} ${ny-n.x*3*px}Z" fill="#111"/>`+T(nx-r-4*px,ny+4*px,'N',{a:'end',b:1});
+  y1=by+30*px;const W=x1-x0,H=y1-y0;const outW=Math.round(W*s),outH=Math.round(H*s);
+  return `<svg xmlns="${ns}" width="${outW}" height="${outH}" viewBox="${x0} ${y0} ${W} ${H}"><defs><style>${BRANDFF}</style></defs><rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="#fff"/>${g}${foot}</svg>`;});}
+function gvPng(svg){return new Promise((res,rej)=>{const m=/width="(\d+)" height="(\d+)"/.exec(svg);const W0=m?+m[1]:1650,H0=m?+m[2]:1275;const img=new Image();const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+  img.onload=()=>{let out=null;const base=Math.min(2200/Math.max(W0,H0),1.6);for(const k of [base,base*.85,base*.72]){const c=document.createElement('canvas');c.width=Math.round(W0*k);c.height=Math.round(H0*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+      const p=c.toDataURL('image/png');if(p.length<=450000){out={u:p,w:c.width,h:c.height};break;}
+      for(const q of [.92,.86,.8]){const j=c.toDataURL('image/jpeg',q);if(j.length<=450000){out={u:j,w:c.width,h:c.height};break;}}if(out)break;}
+    URL.revokeObjectURL(url);out?res(out):rej('big');};
   img.onerror=()=>{URL.revokeObjectURL(url);rej('img');};img.src=url;});}
 // productions I'm on whose settings link this plan (read again at most every 2 minutes)
 async function gvProds(force){if(!ACCT_UID)return [];if(GV.prods&&!force&&Date.now()-GV.prodsAt<120000)return GV.prods;
