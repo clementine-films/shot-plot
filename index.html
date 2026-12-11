@@ -8324,7 +8324,7 @@ function spFileName(name){if(/_\d{4}-\d{2}-\d{2}/.test(name))return name;const T
    Light ID or a shot, and a redraw waits there as Accept · Deny · Ignore · Review Shot Plot.
    Written into each production whose settings link this plan, and only where the person saving
    may edit that production's Shot List Sequencer:
-     rec  sp~<key>          {id, title, up, by, scenes:[{id, num, head, setups:[{id, name, h, shots:[num], g}]}]}
+     rec  sp~<key>          {id, title, up, by, scenes:[{id, num, head, setups:[{id, name, h, shots:[num], g, lt:[lights], sx:[shots], tn}]}]}
      rec  spi~<key>~<setup> {u (data URL), w, h, hh (= the setup's h), at}
    key = this plan's id (a team project is t_<id>). "Build in Shot Plot" on a Light ID opens
    ?grove=<production>&plot=<key>&build=<…>: a new setup, pre-filled, sends its diagram back.
@@ -8378,12 +8378,18 @@ async function gvProds(force){if(!ACCT_UID)return [];if(GV.prods&&!force&&Date.n
     GV.prods=q.docs.map(d=>({id:d.id,doc:d.data()})).filter(p=>((p.doc.settings&&p.doc.settings.sp)||[]).some(x=>x&&x.id===gvKey()))
       .filter(p=>{const o=p.doc;if((o.owners||[]).includes(ACCT_UID))return true;const m=(o.members||{})[ACCT_UID]||{};return !!m.b&&(m.ed||[]).includes('seq');});
     GV.prodsAt=Date.now();}catch(e){GV.prods=GV.prods||[];}return GV.prods;}
+// what The Grove's Lighting Plan imports from a setup (agreed Dec 4, Part 5; built Dec 11): its lights as fixture rows
+// (sun / window left out: that is natural light), its shots with their size, move and action, and whether it's a turnaround.
+function gvRows(su){const seen=new Set(),lt=[];const take=it=>{if(!it||seen.has(it.id))return;seen.add(it.id);const L=LIB[it.t];if(!L||L.kind!=='light'||L.shape==='sun'||it.on===false)return;
+    const o={n:L.name,w:+it.watts||0,role:it.role||'',gel:it.gel&&it.gel!=='None'?it.gel:'',mod:it.modifier&&it.modifier!=='None'?it.modifier:'',int:it.intensity==null?100:+it.intensity,k:+it.kelvin||0,mt:it.mount||''};lt.push(o);};
+  (su.items||[]).forEach(take);(su.shots||[]).forEach(sh=>(sh.items||[]).forEach(take));
+  return {lt,sx:(su.shots||[]).map(sh=>({id:sh.id,num:String(sh.num),d:sh.desc||'',sz:sh.size||'',mv:sh.move||''})),tn:isTurn(su)};}
 function gvSoon(ms){clearTimeout(GV.t);GV.t=setTimeout(gvFeed,ms||4000);}
 async function gvFeed(){if(!ACCT_UID||!P||P.example||P.demo||String(projId).startsWith('share-'))return;if(GV.busy){GV.again=true;return;}GV.busy=true;
   try{const prods=await gvProds();if(!prods.length)return;const key=gvKey();const fs=CFAccount.db();const TS=firebase.firestore.FieldValue.serverTimestamp;
     const idx={id:key,title:P.title||'Untitled',up:Date.now(),by:(CFAccount.user()||{}).displayName||'',scenes:[]};const pics=[];
     for(const sc of P.scenes||[]){const S={id:sc.id,num:String(sc.num),head:sceneHeading(sc),setups:[]};
-      for(const su of sc.setups||[]){const h=gvSetupHash(sc,su);S.setups.push({id:su.id,name:su.name,h,shots:(su.shots||[]).map(s=>String(s.num)),g:su.grove||null});pics.push([sc,su,h]);}
+      for(const su of sc.setups||[]){const h=gvSetupHash(sc,su);S.setups.push(Object.assign({id:su.id,name:su.name,h,shots:(su.shots||[]).map(s=>String(s.num)),g:su.grove||null},gvRows(su)));pics.push([sc,su,h]);}
       idx.scenes.push(S);}
     const idxJ=JSON.stringify(Object.assign({},idx,{up:0}));
     for(const p of prods){const recs=fs.collection('productions').doc(p.id).collection('rec');const sent=GV.sent[p.id]=GV.sent[p.id]||{};
