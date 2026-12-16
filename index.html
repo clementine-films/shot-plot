@@ -1514,7 +1514,10 @@ $('#lib').addEventListener('dragstart',e=>{const b=e.target.closest('[data-k]');
 /* ============================================================
    Breakdown tree + shot bar
    ============================================================ */
-function sceneHeading(sc){return `${sc.ie} ${sc.loc} – ${sc.tod}`;}
+const modTxt=m=>String(m).toLowerCase().replace(/(^|\s)[a-z]/g,c=>c.toUpperCase()).replace(/ Of /g,' of ');
+function sceneHeading(sc){return `${sc.ie} ${sc.loc} – ${sc.tod}${(sc.mods||[]).length?' ('+sc.mods.map(modTxt).join(', ')+')':''}`;}
+// a scene's number for its shots: a part (14 pt 2) names its shots by the scene (14C), across all its parts
+const scBase=sc=>String(sc.base||String(sc.num).replace(/\s+pt\s+\d+$/i,''));
 function renderTree(){
   const cur=scene(),cs=setup(),csh=shot();
   $('#tree').innerHTML=P.scenes.map(sc=>{const open=sc.id===cur.id;
@@ -1526,7 +1529,7 @@ function renderTree(){
   $('#shotTabs').innerHTML=su.shots.map(s=>`<span class="shotChip ${s.id===sh.id?'cur':''}" data-shot="${s.id}" data-su="${su.id}">${esc(s.num)}</span>`).join('')+`<button class="addMini" data-addshot="${su.id}">+ shot</button>`;
   $('#projTitle').value=P.title;
 }
-function nextShotNum(sc){const used=new Set();sc.setups.forEach(su=>su.shots.forEach(s=>used.add(s.num)));for(let i=0;i<26;i++){const n=sc.num+String.fromCharCode(65+i);if(!used.has(n))return n;}return sc.num+'-'+(used.size+1);}
+function nextShotNum(sc){const b=scBase(sc);const used=new Set();P.scenes.filter(x=>x===sc||scBase(x)===b).forEach(x=>x.setups.forEach(su=>su.shots.forEach(s=>used.add(String(s.num).toUpperCase()))));for(let i=0;i<26*27;i++){const n=b+(i<26?String.fromCharCode(65+i):String.fromCharCode(64+Math.floor(i/26))+String.fromCharCode(65+i%26));if(!used.has(n.toUpperCase()))return n;}return b+'-'+(used.size+1);}
 function treeClick(e){
   const t=e.target;
   const sR=t.closest('[data-scene]');if(sR){V.sceneId=sR.dataset.scene;V.setupId=null;V.shotId=null;fixView();V.sel=null;changed(true,true);setTimeout(fit,0);return;}
@@ -2122,7 +2125,7 @@ function importShotList(txt){const rows=parseDelimited(txt);if(rows.length<2)ret
     const scNum=g('scene').replace(/^sc(ene)?\.?\s*/i,'')||String(scene().num);let sc=P.scenes.find(s=>String(s.num).toLowerCase()===scNum.toLowerCase());if(!sc){sc=mkScene(scNum);P.scenes.push(sc);}
     let su=sc.setups[0];const sn=g('setup');if(sn){const nm=/^set-?up/i.test(sn)?sn:'Setup '+sn;su=sc.setups.find(s=>s.name.toLowerCase()===nm.toLowerCase()||s.name.toLowerCase().startsWith(nm.toLowerCase()+' '));
       if(!su){const f=sc.setups[0];if(sc.setups.length===1&&!f.items.length&&f.shots.every(blank)&&f.name==='Setup A'&&!f._imp){su=f;su.name=nm;}else{su=mkSetup(nm);sc.setups.push(su);}}su._imp=1;}
-    let num=g('shot');if(/^[a-z]{1,2}$/i.test(num))num=sc.num+num.toUpperCase();
+    let num=g('shot');if(/^[a-z]{1,2}$/i.test(num))num=scBase(sc)+num.toUpperCase();
     let sh=null;if(num)sc.setups.forEach(s=>s.shots.forEach(x=>{if(String(x.num).toLowerCase()===num.toLowerCase())sh=x;}));
     if(sh)updated++;else{sh=su.shots.find(blank);if(sh){if(num)sh.num=num;}else{sh=mkShot(num||nextShotNum(sc));su.shots.push(sh);seedShot(su,sh);}added++;}
     sh._imp=1;if(g('size'))sh.size=pick(SIZES,g('size'));if(g('angle'))sh.angle=pick(ANGLES,g('angle'));if(g('move'))sh.move=pick(MOVES,g('move'));if(g('desc'))sh.desc=g('desc');
@@ -2135,8 +2138,12 @@ function openShotImport(){openModal(`<h3>Import a shot list</h3><div class="pSub
 /* ---- link from Script Desk: scenes, sides and setups in one file ---- */
 const sdHash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return h+':'+t.length;};
 function applyScriptDesk(o,withText){const IE={'INT':'INT.','EXT':'EXT.','INT/EXT':'INT./EXT.','EXT/INT':'INT./EXT.','EST':'EXT.','INT.':'INT.','EXT.':'EXT.','INT./EXT.':'INT./EXT.'};let scN=0,scU=0,shN=0,shU=0,linked=0;const chg=[],known=new Set(P.sdKnown||[]),stamp=Date.now();const byId=id=>{let f=null;P.scenes.forEach(z=>z.setups.forEach(su=>su.shots.forEach(q=>{if(q.sdId===id)f=q;})));return f;};
-  o.scenes.forEach(x=>{const num=String(x.num||'').trim();if(!num)return;let sc=P.scenes.find(s=>String(s.num).toLowerCase()===num.toLowerCase());const fresh=!sc;if(!sc){sc=mkScene(num);P.scenes.push(sc);scN++;}else scU++;
-    const own=fresh||sc.sd;if(x.ie&&IE[x.ie]&&(own||sc.loc==='LOCATION'))sc.ie=IE[x.ie];if(x.loc&&(own||sc.loc==='LOCATION'))sc.loc=x.loc;if(x.tod&&own)sc.tod=x.tod;if(x.syn&&(!sc.desc||sc.sdDesc===sc.desc)){sc.desc=x.syn;sc.sdDesc=x.syn;}
+  /* Dec 16: Script Desk's copy now sends the time of day alone (tod), tags apart (mods: Flashback, Intercut…), CONTINUOUS / LATER
+     apart (rel), and parts as "14 pt 1", "14 pt 2" (base 14) with a key that stays the same when a scene is renumbered. A scene is
+     found by that key first, so a renumbered scene keeps its plan; its shots are named by the scene's number across its parts. */
+  o.scenes.forEach(x=>{const num=String(x.num||'').trim();if(!num)return;let sc=(x.key&&P.scenes.find(s=>s.sdKey===x.key))||P.scenes.find(s=>String(s.num).toLowerCase()===num.toLowerCase()&&(!s.sdKey||!x.key||s.sdKey===x.key));const fresh=!sc;if(!sc){sc=mkScene(num);P.scenes.push(sc);scN++;}else scU++;
+    if(sc.num!==num&&!P.scenes.some(s=>s!==sc&&String(s.num).toLowerCase()===num.toLowerCase()))sc.num=num;if(x.key)sc.sdKey=x.key;{const b=String(x.base||x.of||'').trim();if(x.pt&&b)sc.base=b;else delete sc.base;}
+    const own=fresh||sc.sd;if(x.ie&&IE[x.ie]&&(own||sc.loc==='LOCATION'))sc.ie=IE[x.ie];if(x.loc&&(own||sc.loc==='LOCATION'))sc.loc=x.loc;if(x.tod&&own)sc.tod=x.tod;if(own){if(Array.isArray(x.mods)&&x.mods.length)sc.mods=x.mods.slice();else delete sc.mods;}if(x.syn&&(!sc.desc||sc.sdDesc===sc.desc)){sc.desc=x.syn;sc.sdDesc=x.syn;}
     const text=withText&&typeof x.text==='string'?x.text:null;if(text!=null){if(!sc.script||sc.sdH===sdHash(sc.script)){if(sc.script!==text){sc.script=text;sc.sdH=sdHash(text);}}else if(text&&text!==sc.script&&sc.sdTx!==sdHash(text))chg.push({kind:'text',sc:num,text});}sc.sd=1;
     (x.setups||[]).forEach(u=>{const sn=String(u.label||'').trim();if(!sn)return;let sh=u.id?byId(u.id):null;
       if(!sh&&u.id&&known.has(u.id)){chg.push({kind:'gone',id:u.id,label:sn,sc:num});return;}
@@ -3162,7 +3169,7 @@ function seqWord(map,list,v){const k=String(v||'').trim().toLowerCase();if(!k)re
     let su=sc.setups[0];const L=g('light').toUpperCase();
     if(L){const nm='Setup '+L;su=sc.setups.find(s=>s.name.toLowerCase()===nm.toLowerCase()||s.name.toLowerCase().startsWith(nm.toLowerCase()+' '));
       if(!su){const f=sc.setups[0];if(sc.setups.length===1&&!f.items.length&&f.shots.every(blank)&&f.name==='Setup A'&&!f._imp){su=f;su.name=nm;}else{su=mkSetup(nm);sc.setups.push(su);setups++;}}su._imp=1;touched.set(su,L);}
-    let num=g('shotId')||shotRaw;if(/^[a-z]{1,2}$/i.test(num))num=sc.num+num.toUpperCase();
+    let num=g('shotId')||shotRaw;if(/^[a-z]{1,2}$/i.test(num))num=scBase(sc)+num.toUpperCase();
     let sh=null;if(num)sc.setups.forEach(s=>s.shots.forEach(x=>{if(String(x.num).toLowerCase()===num.toLowerCase())sh=x;}));
     if(sh){updated++;if(L&&!su.shots.includes(sh)){sc.setups.forEach(s=>{s.shots=s.shots.filter(x=>x!==sh);});su.shots.push(sh);}}
     else{sh=su.shots.find(blank);if(sh){if(num)sh.num=num;}else{sh=mkShot(num||nextShotNum(sc));su.shots.push(sh);seedShot(su,sh);}added++;}
