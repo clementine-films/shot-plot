@@ -5,7 +5,7 @@
   'use strict';
   const CONFIG={apiKey:'AIzaSyDtNT9Q4UJkQZ-zFT4a7c4qH8-5_hdH-PI',authDomain:'clementine-films.firebaseapp.com',projectId:'clementine-films',
     storageBucket:'clementine-films.firebasestorage.app',messagingSenderId:'432116261995',appId:'1:432116261995:web:66838f33117e83ddc73d2e'};
-  const TEST=window.CF_ACCOUNT_TEST||null; // testing only: {auth:'http://127.0.0.1:9099', db:fakeDb}
+  const TEST=window.CF_ACCOUNT_TEST||null; // testing only: {auth:'http://127.0.0.1:9099', firestore:'127.0.0.1:8080'} or {db:fakeDb}
   const here=(document.currentScript&&document.currentScript.src)||location.href;
   const url=f=>new URL('vendor/'+f,here).href;
   const load=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s);});
@@ -22,11 +22,15 @@
       try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);}catch(e){}
       if(TEST&&TEST.db)db=TEST.db;
       else{db=firebase.firestore();
+        if(TEST&&TEST.firestore){const [h,pt]=String(TEST.firestore).split(':');db.useEmulator(h,+pt);}
         // Safari often stalls on Firestore's default streaming connection; plain long polling is reliable there
         try{if(SAFARI)db.settings({experimentalForceLongPolling:true,merge:true});}catch(e){}
         try{await db.enablePersistence({synchronizeTabs:true});}catch(e){/* private window or another tab owns it: works online only */}}
       return true;})().catch(e=>{ready=null;throw e;});
     return ready;}
+  const get=k=>{try{return localStorage.getItem(k);}catch(e){return null;}},set=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);}catch(e){}};
+  const standalone=()=>navigator.standalone===true||['standalone','fullscreen','minimal-ui'].some(m=>window.matchMedia&&matchMedia('(display-mode: '+m+')').matches);
+  let back=null;
   const MSG={
     'auth/invalid-email':'That email address doesn’t look right.',
     'auth/missing-password':'Enter your password.',
@@ -41,17 +45,24 @@
     'auth/popup-blocked':'The browser blocked the Google window. Allow pop-ups for this site and try again.',
     'auth/popup-closed-by-user':'',
     'auth/cancelled-popup-request':'',
-    'auth/unauthorized-domain':'This web address isn’t allowed to sign in yet. Add it under Authentication → Settings → Authorized domains in Firebase.',
-    'auth/operation-not-allowed':'That way of signing in is turned off in Firebase.',
+    'auth/unauthorized-domain':'Signing In Isn’t Available On This Address',
+    'auth/operation-not-allowed':'That Way Of Signing In Isn’t Available',
     'auth/account-exists-with-different-credential':'That email already has an account that signs in a different way. Use email and password, or the method you used before.',
-    'permission-denied':'Your account storage refused the save. The Firestore security rules may not be published yet.',
+    'permission-denied':'Couldn’t Save To Your Account',
     'load':'The sign-in tools didn’t load. Check your connection and try again.'};
-  const friendly=e=>{const c=(e&&(e.code||e.message))||'';return c in MSG?MSG[c]:'Something went wrong signing in'+(c?' ('+c+')':'')+'.';};
+  const friendly=e=>{const c=(e&&(e.code||e.message))||'';if(c)console.error('account',e);return c in MSG?MSG[c]:'Couldn’t Sign In';};
   window.CFAccount={
     init,friendly,
     async onChange(cb){await init();return auth.onAuthStateChanged(cb);},
     user:()=>auth?auth.currentUser:null,
-    async google(hint){await init();const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters(hint?{prompt:'select_account',login_hint:hint}:{prompt:'select_account'});return auth.signInWithPopup(p);},
+    async google(hint){await init();const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters(hint?{prompt:'select_account',login_hint:hint}:{prompt:'select_account'});
+      // the app on a Home Screen or in a Dock has no tab to open a window from, so it goes to Google and comes back;
+      // if a browser wouldn't hand that sign-in back once, this device uses the window from then on
+      if(standalone()&&!get('cf.gPopup')){set('cf.gBack',Date.now());await auth.signInWithRedirect(p);return new Promise(()=>{});}
+      const r=await auth.signInWithPopup(p);return r;},
+    returning(){const t=+get('cf.gBack')||0;return !!t&&Date.now()-t<15*60e3;},
+    // back from Google: true when the sign-in came through
+    async returned(){if(back)return back;back=(async()=>{await init();let ok=false;try{const r=await Promise.race([auth.getRedirectResult(),new Promise(s=>setTimeout(()=>s(null),12000))]);ok=!!(r&&r.user)||!!auth.currentUser;}catch(e){console.error('account',e);}set('cf.gBack','');if(!ok)set('cf.gPopup','1');return ok;})();return back;},
     // the database itself, for team projects (projects/{id}/...)
     db:()=>db,
     arrayUnion:v=>(TEST&&TEST.db)?{__union:v}:firebase.firestore.FieldValue.arrayUnion(...v),
@@ -59,7 +70,7 @@
     async signIn(email,pw){await init();return auth.signInWithEmailAndPassword(String(email).trim(),pw);},
     async create(email,pw,name){await init();if(String(pw||'').length<8)throw {code:'auth/weak-password'};const r=await auth.createUserWithEmailAndPassword(String(email).trim(),pw);name=String(name||'').trim();if(name)try{await r.user.updateProfile({displayName:name.slice(0,60)});}catch(e){}try{await r.user.sendEmailVerification();}catch(e){}return r;},
     // the name shown on the account (instead of the email)
-    async setName(name){await init();const u=auth.currentUser;if(!u)return;await u.updateProfile({displayName:String(name||'').trim().slice(0,60)||null});},
+    async setName(name){await init();const u=auth.currentUser;if(!u)return;await u.updateProfile({displayName:String(name||'').trim().slice(0,60)});},
     async resend(){await init();if(auth.currentUser)await auth.currentUser.sendEmailVerification();},
     async reset(email){await init();return auth.sendPasswordResetEmail(String(email).trim());},
     async signOut(){await init();return auth.signOut();},

@@ -426,7 +426,13 @@ body.shareView #tools,body.shareView .toolbar{pointer-events:auto}#shareBar{disp
 .shotChip.prop{border-style:dashed!important;border-color:#e8590c!important}
 .spH{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 .spPair{max-height:55vh;overflow:auto}.spPr{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:8px 0}.spPr select.in{width:240px;flex:none}
-body.spRo #libWrap,body.spRo #tools,body.spRo .addMini{display:none!important}
+body.spRo #libWrap,body.spRo #tools,body.spRo .addMini,body.spRo #bPlan,body.spRo #bPaste{display:none!important}
+@media print{body.spNoOut>*{display:none!important}}
+.leftOut{margin:6px 0 0 18px;padding:0;max-height:40vh;overflow:auto;line-height:1.6}.rsFoot{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.shNew{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text)}.shNew .in{width:auto;margin:0}
+.shRow:has(.shNew){flex-wrap:wrap}.shRow:has(.shNew) .shBtns{flex:1 1 100%;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
+body.shareView #shareBar{overflow:hidden}body.shareView #shareBar .shBrand{min-width:0;overflow:hidden;text-overflow:ellipsis}body.shareView #shareBar .btn{flex:none}
+.gvBig{color:#bd5103;font-weight:700;font-size:11.5px;padding:0 0 5px 12px}:root:not([data-theme="light"]) .gvBig{color:#f0935a}
+body.shareView #exportMenu [data-x="sdimport"],body.shareView #exportMenu [data-x="import"],body.shareView #exportMenu [data-x="projects"],body.shareView #exportMenu hr,body.shareView #slImport,body.shareView #slSD,body.shareView #slGV,body.spRo #slImport,body.spRo #slSD,body.spRo #slGV{display:none!important}
 #spChg[hidden],#spTeam[hidden]{display:none!important}.rtab{white-space:nowrap}
 /* no gray text in the comments panel */
 .pcWrap,.pcWrap .pSub,.pcWrap small,.pcWrap .pcRow,.pcWrap .pcResd,.pcWrap .empty,.spPair small,.pcWrap label{color:var(--text)!important}
@@ -575,7 +581,11 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const D2R=Math.PI/180;
 const r2=v=>Math.round(v*100)/100;
 const fmtW=w=>w>=1000?(w/1000).toFixed(w%1000?2:1).replace(/\.?0+$/,'')+'kW':Math.round(w)+'W';
-function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2200);}
+/* a message goes away by itself, and never outlives the window it came from (winSwap: a window opened, changed or closed) */
+let WIN_AT=0;const winKey=()=>{const m=$('#modal'),h=m&&m.classList.contains('open')&&$('#modalBox h3');return h?h.textContent.split(/[·“]/)[0].trim():'';};
+function toast(m,ms){const t=$('#toast');t.textContent=m;t.classList.add('show');toast._w=winKey();toast._at=Date.now();clearTimeout(toast._t);toast._t=setTimeout(toastOff,Math.max(2200,+ms||0));}
+function toastOff(){clearTimeout(toast._t);$('#toast').classList.remove('show');}
+function winSwap(){if(!$('#toast').classList.contains('show'))return;const k=winKey();if(k===toast._w)return;if(Date.now()-toast._at<120)toast._w=k;else toastOff();}
 function k2rgb(k){k=Math.max(1000,Math.min(40000,k))/100;let r,g,b;
   if(k<=66){r=255;g=99.4708025861*Math.log(k)-161.1195681661;b=k<=19?0:138.5177312231*Math.log(k-10)-305.0447927307;}
   else{r=329.698727446*Math.pow(k-60,-0.1332047592);g=288.1221695283*Math.pow(k-60,-0.0755148492);b=255;}
@@ -600,7 +610,7 @@ const LENSES=[
   {id:'z18110',name:'Sony 18–110mm zoom',short:'18–110',min:18,max:110,mount:'E'},
   {id:'custom',name:'Other / custom',short:'',mount:''}];
 const lensOf=it=>LENSES.find(l=>l.id===it.lensId)||LENSES.find(l=>l.f===+it.lens&&it.lensId!=='custom')||LENSES[5];
-function lensLabel(it){const l=lensOf(it);if(l.min)return `18–110 @ ${it.lens}mm`;if(l.f)return l.short+'mm';return it.lens+'mm';}
+function lensLabel(it){const l=lensOf(it);if(l.min)return `${l.min}–${l.max} @ ${it.lens}mm`;if(l.f)return l.short+'mm';return it.lens+'mm';}
 const SIZES=['EWS','WS','FS','MWS','MS','MCU','CU','ECU','Insert','OTS','2-Shot','POV'];
 const ANGLES=['Eye level','High','Low','Overhead','Dutch','Ground'];
 const MOVES=['Static','Pan','Tilt','Push in','Pull out','Dolly / track','Arc','Crane / jib','Steadicam / gimbal','Handheld','Zoom','Whip pan'];
@@ -830,6 +840,11 @@ const V={sceneId:null,setupId:null,shotId:null,sel:null,tool:'select',placing:nu
 let undoStack=[],redoStack=[];
 
 function mkShot(num){return {id:rid(),num,desc:'',size:'MS',angle:'Eye level',move:'Static',notes:'',blocking:'',items:[]};}
+/* the shot a setup is given when it would have none: it only holds the setup's place, so it never goes to The Grove or Script
+   Desk. It becomes a real shot once someone names it, writes in it or puts a camera in it. */
+function phShot(sc,su,pool){const s=mkShot(nextShotNum(sc,pool));s.ph=1;const id='ph'+su.id;if(!(pool||P.scenes).some(x=>(x.setups||[]).some(u=>(u.shots||[]).some(h=>h.id===id))))s.id=id;return s;}
+const isCamIt=i=>!!i&&(i.t==='camera'||i.t==='line'&&(i.kind==='cammove'||i.kind==='track')||!!LIB[i.t]&&LIB[i.t].kind==='camgear');
+const isPh=sh=>!!sh.ph&&!sh.desc&&!sh.notes&&!sh.blocking&&!sh.frame&&!sh.status&&!sh.sdId&&!sh.grove&&!(sh.cover||[]).length&&sh.size==='MS'&&sh.move==='Static'&&sh.angle==='Eye level'&&!(sh.items||[]).some(isCamIt);
 function mkSetup(name){return {id:rid(),name,notes:'',items:[],shots:[]};}
 /* the first shot of a scene (or of a part of one) is named by the scene, with the next letter free across all its parts */
 function mkScene(num,pool){const sc={id:rid(),num:String(num),ie:'INT.',loc:'LOCATION',tod:'DAY',desc:'',setups:[]};const su=mkSetup('Setup A');su.shots.push(mkShot(nextShotNum(sc,pool||[])));sc.setups.push(su);return sc;}
@@ -869,7 +884,7 @@ function demoProject(){
 }
 function normalize(p){p.settings=p.settings||{volts:120,breaker:20};p.scenes=p.scenes||[];if(!p.scenes.length)p.scenes.push(mkScene(1));
   p.scenes.forEach(sc=>{sc.setups=sc.setups||[];if(!sc.setups.length){const su=mkSetup('Setup A');su.shots.push(mkShot(nextShotNum(sc,p.scenes)));sc.setups.push(su);}
-    sc.setups.forEach(su=>{su.items=su.items||[];su.shots=su.shots||[];if(!su.shots.length)su.shots.push(mkShot(nextShotNum(sc,p.scenes)));su.shots.forEach(sh=>sh.items=sh.items||[]);});});linkOrphans(p);return p;}
+    sc.setups.forEach(su=>{su.items=su.items||[];su.shots=su.shots||[];if(!su.shots.length)su.shots.push(phShot(sc,su,p.scenes));su.shots.forEach(sh=>sh.items=sh.items||[]);});});linkOrphans(p);return p;}
 
 const scene=()=>P.scenes.find(s=>s.id===V.sceneId)||P.scenes[0];
 const setup=()=>{const sc=scene();return sc.setups.find(s=>s.id===V.setupId)||sc.setups[0];};
@@ -882,8 +897,8 @@ const selItem=()=>V.sel?(findItem(V.sel)||{}).it:null;
 /* undo */
 let SNAPN=0;/* every undo step taken, so a cancelled touch knows how many to give back */
 function snap(){SNAPN++;undoStack.push(JSON.stringify(P));if(undoStack.length>120)undoStack.shift();redoStack=[];updUndo();}
-function undo(){if(!undoStack.length)return;redoStack.push(JSON.stringify(P));P=JSON.parse(undoStack.pop());hidToPlan();fixView();if(V.sel&&!findItem(V.sel))V.sel=null;changed(true);}
-function redo(){if(!redoStack.length)return;undoStack.push(JSON.stringify(P));P=JSON.parse(redoStack.pop());hidToPlan();fixView();if(V.sel&&!findItem(V.sel))V.sel=null;changed(true);}
+function undo(){if(!undoStack.length)return;redoStack.push(JSON.stringify(P));P=JSON.parse(undoStack.pop());gvUnmark();hidToPlan();fixView();if(V.sel&&!findItem(V.sel))V.sel=null;changed(true);}
+function redo(){if(!redoStack.length)return;undoStack.push(JSON.stringify(P));P=JSON.parse(redoStack.pop());gvUnmark();hidToPlan();fixView();if(V.sel&&!findItem(V.sel))V.sel=null;changed(true);}
 function updUndo(){$('#bUndo').disabled=!undoStack.length;$('#bRedo').disabled=!redoStack.length;}
 
 /* ============================================================
@@ -1332,6 +1347,12 @@ let TOUCH0=null;
 function touchStart(){TOUCH0={n:SNAPN,draft:V.draft?clone(V.draft):null,typed:V.typed,sel:V.sel,multi:V.multi.slice(),placing:V.placing,tool:V.tool,cut:V.cut?clone(V.cut):null,meas:V.meas?clone(V.meas):null};}
 function touchCancel(){const t=TOUCH0;TOUCH0=null;window.dispatchEvent(new Event('sp-touchcancel'));drag=null;pan=null;labDrag=null;V.roomDraft=null;V.marq=null;DROP=null;V.turnTip=null;clearSnapFx();cv.classList.remove('panning');if(!t)return;const undid=SNAPN>t.n;while(SNAPN>t.n){undoQuiet();SNAPN--;}
   if(V.tool!==t.tool||V.placing!==t.placing){setTool(t.tool);V.placing=t.placing;}V.draft=t.draft;V.typed=t.typed;V.cut=t.cut;V.meas=t.meas;V.sel=t.sel;V.multi=t.multi;V.ghostPos=null;if(undid)changed(true);else{renderPanel();renderQuick();renderCanvas();}renderTools();updHint();}
+/* someone who can only look or comment: the plan pans and pieces can be picked, nothing on it moves */
+const lookOnly=()=>!!SPJ.id&&!SPCAN.edit;let LOOK=null;
+window.addEventListener('pointerdown',e=>{if(!lookOnly()||e.button===2||!cv.contains(e.target))return;V.placing=V.cut=V.planMode=V.dofPick=V.draft=null;const g=e.target.closest('[data-id]');const t0=LOOK?LOOK.tool:V.tool;LOOK={x:e.clientX,y:e.clientY,id:g&&g.dataset.id,tool:['measure','pan'].includes(t0)?t0:'select'};if(t0!=='measure')V.tool='pan';},true);
+for(const n of ['pointerup','pointercancel'])window.addEventListener(n,e=>{const l=LOOK;LOOK=null;if(!l)return;V.tool=l.tool;if(n==='pointerup'&&l.tool==='select'&&Math.hypot(e.clientX-l.x,e.clientY-l.y)<5){V.sel=l.id&&findItem(l.id)?l.id:null;V.multi=[];if(V.sel&&V.rightTab!=='comments')V.rightTab='item';renderPanel();renderCanvas();}});
+window.addEventListener('keydown',e=>{if(!lookOnly()||$('#modal').classList.contains('open')||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||''))return;const k=e.key.length===1?e.key.toLowerCase():e.key,mod=e.metaKey||e.ctrlKey;
+  if(mod?['d','v','z','y','x'].includes(k)||/^Bracket/.test(e.code):/^Arrow|^Delete$|^Backspace$/.test(k)||e.altKey||k.length===1&&!'fdvh[]\\=-+_ '.includes(k)){if(k==='v'&&!mod)return;e.preventDefault();e.stopImmediatePropagation();}},true);
 cv.addEventListener('pointerdown',e=>{if(e.button===2)return;if(!ptrs.size)touchStart();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){e.stopImmediatePropagation();touchCancel();const [a,b]=[...ptrs.values()];const r=cv.getBoundingClientRect();const cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top;pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,zoom:V.zoom,wx:V.vx+cx/V.zoom,wy:V.vy+cy/V.zoom};}
   else if(ptrs.size>2)e.stopImmediatePropagation();},true);
@@ -1532,7 +1553,7 @@ function renderQuick(){const q=$('#quick');if(!q||fromQuick)return;const ids=P?s
       if(!isStraight(it))h+=`<button class="btn sm" data-act="straighten" title="Square every wall to the nearest 45°">Straighten</button>`;}
     else{h+=`<span class="qm">${fmtFt(len)}</span>`;if(it.kind==='actor'||it.kind==='cammove'){const ow=it.owner?(findItem(it.owner)||{}).it:null;h+=ow?`<span class="qm" style="color:var(--green)">follows ${esc(ow.t==='camera'?(ow.cam||'A')+' cam':(ow.label||'actor'))}</span>`:`<button class="btn sm" data-act="attach">Attach to ${it.kind==='actor'?'actor':'camera'}</button>`;}}}
   else if(L.kind==='set'){if(L.wallSnap)h+=num('W','w',it.w,'min="1" step=".25"');else if(L.shape!=='north')h+=num('W','w',it.w,'min=".25" step=".25"')+num('D','h',it.h,'min=".25" step=".25"');}
-  else if(L.kind==='light')h+=`<label class="chk"><input type="checkbox" data-k="on" ${it.on!==false?'checked':''}>On</label><label class="qf">Level<input type="range" data-k="intensity" min="0" max="100" value="${it.intensity}"><span>${it.intensity}%</span></label>`;
+  else if(L.kind==='light')h+=`<label class="chk"><input type="checkbox" data-k="on" ${it.on!==false?'checked':''}>On</label><label class="qf">Level<input type="range" data-k="intensity" min="0" max="100" value="${dimOf(it)}"><span>${dimOf(it)}%</span></label>`;
   else if(L.kind==='talent')h+=`<label class="qf">Name<input class="in" data-k="label" value="${esc(it.label)}" style="width:110px"></label>${poseSelect(it,true)}<button class="btn sm" data-act="drawmove" title="Draw this character's path; it stays attached to them">Draw move</button>`;
   else if(L.kind==='camera')h+=`<span class="qm">${esc(it.cam||'A')} · ${esc(lensLabel(it))}</span><button class="btn sm" data-act="drawmove" title="Draw this camera's move; it stays attached to the camera">Draw move</button>`;
   if(!isLine)h+=num('Angle','r',Math.round(it.r||0),'step="15" style="width:58px"');
@@ -1585,7 +1606,7 @@ function sceneHeading(sc){return `${sc.ie} ${sc.loc} – ${sc.tod}${(sc.mods||[]
 const lettersAt=i=>i<26?String.fromCharCode(65+i):lettersAt(Math.floor(i/26)-1)+String.fromCharCode(65+i%26);
 function nextSetupName(sc){const used=new Set(sc.setups.map(s=>(String(s.name).match(/^\s*(?:set-?\s?up|light id)\s+([a-z]{1,2})(?![a-z])/i)||[])[1]).filter(Boolean).map(x=>x.toUpperCase()));for(let i=0;i<702;i++){const l=lettersAt(i);if(!used.has(l))return 'Setup '+l;}return 'Setup '+(sc.setups.length+1);}
 /* a plan linked to a production in The Grove: its scene numbers come from there */
-function planLinked(){try{if(GS.key===gvKey()&&Object.keys(GS.rec).length||GV.prods&&GV.prods.length&&GV.prodsKey===gvKey())return true;}catch(e){}return !!P&&P.scenes.some(sc=>sc.setups.some(su=>su.grove&&su.grove.pid||su.shots.some(s=>s.grove&&s.grove.pid)));}
+function planLinked(){if(!P)return false;try{if(GV.prodsKey===gvKey()&&(GV.all||[]).length||GS.key===gvKey()&&Object.keys(GS.rec).length)return true;}catch(e){}const on=g=>g&&g.pid&&!GV.dead.has(g.pid);return P.scenes.some(sc=>sc.setups.some(su=>on(su.grove)||su.shots.some(s=>on(s.grove))));}
 const shotTaken=(sc,num,but)=>{const b=scBase(sc),k=String(num).trim().toLowerCase();return P.scenes.some(x=>(x===sc||scBase(x)===b)&&x.setups.some(su=>su.shots.some(s=>s!==but&&String(s.num).trim().toLowerCase()===k)));};
 const sayTaken=(sc,num)=>toast(`Sc ${scBase(sc)} already has a shot ${num}`);
 /* a scene's (or part's) new number carries its shots: 14C → 15C, or the next free letter when 15C is taken */
@@ -1601,8 +1622,12 @@ function renderTree(){
   const sc=cur,su=cs,sh=csh;
   $('#crumb').innerHTML=`<span class="slug">SC ${esc(sc.num)}</span> <b>${esc(sceneHeading(sc))}</b> › ${esc(su.name)} › <span class="slug" style="color:var(--teal)">${esc(sh.num)}</span> ${esc(sh.size)}${sh.move&&sh.move!=='Static'?' · '+esc(sh.move):''}${sh.desc?' — '+esc(sh.desc):''}`;
   $('#shotTabs').innerHTML=su.shots.map(s=>`<span class="shotChip ${s.id===sh.id?'cur':''}" data-shot="${s.id}" data-su="${su.id}">${esc(s.num)}</span>`).join('')+`<button class="addMini" data-addshot="${su.id}">+ shot</button>`;
-  $('#projTitle').value=P.title;
+  {const t=$('#projTitle');if(document.activeElement!==t||t.readOnly)t.value=P.title;t.readOnly=!!(SPJ.id&&!spIsOwner());}
 }
+/* scene 14 is also "14 pt 1", "14 pt 2": the part that holds this shot, else the one with this setup, else the first */
+function sceneByNum(num,shotNum,suName){const lo=t=>String(t==null?'':t).trim().toLowerCase(),k=lo(num);const ex=P.scenes.find(s=>lo(s.num)===k);if(ex)return ex;const L=P.scenes.filter(s=>lo(scBase(s))===k);if(!L.length)return null;
+  return shotNum&&L.find(s=>s.setups.some(u=>u.shots.some(h=>lo(h.num)===lo(shotNum))))||suName&&L.find(s=>s.setups.some(u=>lo(u.name)===lo(suName)||lo(u.name).startsWith(lo(suName)+' ')))||L[0];}
+const shotOf=(num,raw)=>/^[a-z]{1,2}$/i.test(raw)?num+raw:raw;
 function nextShotNum(sc,pool){const b=scBase(sc);const used=new Set();[...new Set([sc].concat(pool||P.scenes))].filter(x=>x===sc||scBase(x)===b).forEach(x=>(x.setups||[]).forEach(su=>(su.shots||[]).forEach(s=>used.add(String(s.num).toUpperCase()))));for(let i=0;i<26*27;i++){const n=b+(i<26?String.fromCharCode(65+i):String.fromCharCode(64+Math.floor(i/26))+String.fromCharCode(65+i%26));if(!used.has(n.toUpperCase()))return n;}return b+'-'+(used.size+1);}
 function treeClick(e){
   const t=e.target;
@@ -1616,7 +1641,7 @@ function treeClick(e){
 }
 $('#tree').addEventListener('click',treeClick);$('#shotTabs').addEventListener('click',treeClick);
 $('#addScene').addEventListener('click',()=>{snap();const n=P.scenes.reduce((m,s)=>Math.max(m,parseInt(s.num)||0),0)+1;const sc=mkScene(n,P.scenes);P.scenes.push(sc);V.sceneId=sc.id;V.setupId=null;V.shotId=null;fixView();V.sel=null;V.rightTab='shot';changed();setTimeout(fit,0);});
-$('#projTitle').addEventListener('change',e=>{snap();P.title=e.target.value||'Untitled';changed();});
+$('#projTitle').addEventListener('change',e=>{const v=e.target.value.trim()||'Untitled';if(SPJ.id&&!spIsOwner()||v===P.title){e.target.value=P.title;return;}snap();P.title=v;changed();});
 
 /* ============================================================
    Right panel
@@ -1671,7 +1696,7 @@ function panelItem(){
       ${fld('Fixture',sel('t',Object.values(LIB).filter(x=>x.kind==='light').map(x=>x.name),L.name,'data-fixture="1"'))}
       ${fld('Draw (W)',inp('watts',it.watts,'number','min="0" step="10"'))}</div>
     <div class="grp"><h4>Level</h4>
-      ${fld('Intensity',`<div class="rangeRow"><input type="range" data-k="intensity" min="0" max="100" value="${it.intensity}"><span>${it.intensity}%</span></div>`)}
+      ${fld('Intensity',`<div class="rangeRow"><input type="range" data-k="intensity" min="0" max="100" value="${dimOf(it)}"><span>${dimOf(it)}%</span></div>`)}
       <div class="f2">${fld('Scrim or net',sel('scrim',SCRIMS,it.scrim||'None'))}${fld('ND gel',sel('nd',NDS,it.nd||'None'))}</div></div>
     <div class="grp"><h4>Colour</h4>
       <div class="f2">${fld('Color temp (K)',inp('kelvin',it.kelvin,'number','min="1700" max="10000" step="100"'))}${fld('Gel',sel('gel',Object.keys(GELS),it.gel))}</div>
@@ -1696,7 +1721,7 @@ function panelItem(){
   }
   else if(L.kind==='camera'){
     h+=`<div class="grp"><h4>Camera</h4><div class="f2">${fld('Camera',sel('cam',['A','B','C','D'],it.cam))}${fld('Height (ft)',inp('height',it.height,'number','min="0" step="0.5"'))}</div>
-      ${(()=>{const l=lensOf(it);return `<div class="f"><label>Lens</label><div class="seg" style="flex-wrap:wrap">${LENSES.map(x=>`<button data-lens="${x.id}" class="${x.id===l.id?'on':''}">${x.id==='custom'?'Other':x.min?'18–110':x.f}</button>`).join('')}</div></div>
+      ${(()=>{const l=lensOf(it);return `<div class="f"><label>Lens</label><div class="seg" style="flex-wrap:wrap">${LENSES.map(x=>`<button data-lens="${x.id}" class="${x.id===l.id?'on':''}">${x.id==='custom'?'Other':x.min?`${x.min}–${x.max}`:x.f}</button>`).join('')}</div></div>
         <div class="pSub" style="margin-top:-2px">${esc(l.name)}${l.mount==='F'?(/FS7/.test(it.sensor)?' · Nikon F mount, needs an F→E adapter on the FS7 II':' · Nikon F mount'):l.mount==='E'?' · native E-mount':''}</div>
         ${l.min?fld('Zoom',`<div class="rangeRow"><input type="range" data-k="lens" min="${l.min}" max="${l.max}" value="${it.lens}"><span>${it.lens}mm</span></div>`):l.f?'':fld('Focal length',inp('lens',it.lens,'number','min="8" max="600" step="1"'))}`;})()}
       ${fld('Sensor / mode',sel('sensor',Object.keys(SENSORS),it.sensor))}<div class="pSub">FS7 II widths come from Sony's lens equivalents for the 18–110mm kit lens (×1.6 in 17:9, ×1.7 in 16:9). Pick the mode you're recording in.</div>
@@ -1922,9 +1947,9 @@ function panelClick(e){
   if(act==='del')delSel();else if(act==='dup')dupSel();else if(act==='front'){const f=findItem(V.sel);if(f){snap();f.arr.splice(f.i,1);f.arr.push(f.it);changed();}}
   else if(act==='autocirc')autoCircuits();
   else if(act==='clearcirc'){snap();activeItems().forEach(i=>{if(drawsPower(i)>0)i.circuit='';});changed();}
-  else if(act==='copygear'){const t=gearText(V.gearScope);navigator.clipboard.writeText(t).then(()=>toast('Gear list copied'),()=>showText('Gear list',t));}
+  else if(act==='copygear'){if(!mayTake())return;const t=gearText(V.gearScope);navigator.clipboard.writeText(t).then(()=>toast('Gear list copied'),()=>showText('Gear list',t));}
   else if(act==='csvgear')saveFile(`gear-${slug(V.gearScope==='project'?P.title:'scene-'+scene().num)}.csv`,gearCSV(V.gearScope));
-  else if(act==='dupshot'){snap();const su=setup(),sh=shot();const n=clone(sh);n.id=rid();n.num=nextShotNum(scene());reId(n.items);su.shots.splice(su.shots.indexOf(sh)+1,0,n);V.shotId=n.id;changed();toast('Shot duplicated');}
+  else if(act==='dupshot'){snap();const su=setup(),sh=shot();const n=clone(sh);n.id=rid();delete n.ph;n.num=nextShotNum(scene());reId(n.items);su.shots.splice(su.shots.indexOf(sh)+1,0,n);V.shotId=n.id;changed();toast('Shot duplicated');}
   else if(act==='turnsetup'){makeTurnaround();}
   else if(act==='dupsetup'){snap();const sc=scene(),su=setup();const n=clone(su);n.id=rid();n.name=nextSetupName(sc);delete n.grove;reIdAll([n.items].concat(n.shots.map(s=>s.items)));n.shots.forEach(s=>{s.id=rid();s.num='';delete s.grove;delete s.gv;delete s.sdId;delete s.sdLabel;});
     sc.setups.push(n);n.shots.forEach(s=>{s.num=nextShotNum(sc);});V.setupId=n.id;V.shotId=n.shots[0].id;changed();toast('Setup duplicated');}
@@ -2016,38 +2041,70 @@ let DB=null,UID=null,cloudOK=false,saveTimer=null,saving=false,dirty=false,downl
 /* ---- Clementine Films account (Firebase), shared with Script Desk: projects in users/{uid}/shotplot,
    images in users/{uid}/shotplot-img, My library in users/{uid}/shotplot-lib ---- */
 const ACCT_FB=!(window.claude&&window.claude.use)&&!!window.CFAccount;let ACCT_UID=null,acctStarted=false,DEMO_ID=null,LIST_OK=true,connectTry=0;
+/* AUTH1: the account answered, signed in or not. SIGNED: someone is signed in and their plans have finished loading */
+let AUTH_OK,SIGN_OK,LEAVING=false;const AUTH1=new Promise(r=>AUTH_OK=r),SIGNED=new Promise(r=>SIGN_OK=r);
 const demoIds=()=>lsGet('lplot.demos')||{};
 // an example project counts as untouched only while its content is exactly as it was created
 function hashP(){const t=JSON.stringify(Object.assign({},P,{updated:0}));let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return String(h);}
 const untouchedDemo=id=>{const d=demoIds()[id];if(!d)return id===DEMO_ID&&!undoStack.length;return id!==projId||hashP()===d;};
 const CLOUD=()=>!!(ACCT_UID||(DB&&UID));
+/* the most one plan can hold, the same number wherever it's checked: saving here, and what Script Desk sends */
+const PLAN_MAX=900000,PLAN_ROOM=()=>DB&&!ACCT_UID?240000:PLAN_MAX;
 const PCOL=()=>ACCT_UID?CFAccount.collection('shotplot'):DB.collection('data/users/'+UID);
 function CWAIT(p){p.catch(()=>{});return Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:'pending'}),10000))]);}
 const ownGet=()=>lsGet('lplot.owner')||{};function ownSet(id){const o=ownGet();if(o[id]!==ACCT_UID){o[id]=ACCT_UID;lsSet('lplot.owner',o);}}
 function acctFlag(on){try{if(on)localStorage.setItem('cf.acct','1');else localStorage.removeItem('cf.acct');}catch(e){}}
 async function startAccount(){if(!ACCT_FB||acctStarted)return;acctStarted=true;
   try{await CFAccount.onChange(async u=>{
-      if(u){hideWelcome();if(ACCT_UID!==u.uid){ACCT_UID=u.uid;acctFlag(true);renderAcctBtn();await connectAccount();}}
-      else{ACCT_UID=null;renderAcctBtn();setStat('ok','Saved in this browser');}
+      if(LEAVING)return;const was=ACCT_UID;
+      if(u){hideWelcome();if(was!==u.uid){if(was){ACCT_UID=null;await acctLeft(was);}ACCT_UID=u.uid;AUTH_OK();acctFlag(true);renderAcctBtn();await connectAccount();}}
+      else{ACCT_UID=null;AUTH_OK();if(was)await acctLeft(was);renderAcctBtn();setStat('ok','Saved in this browser');}
       renderAcctBtn();if(stoOpen())openAcct();});}
   catch(e){acctStarted=false;throw e;}}
 function imgKeysOf(p){const k=new Set();try{(p.scenes||[]).forEach(sc=>(sc.setups||[]).forEach(su=>{if(su.plan&&su.plan.img)k.add(su.plan.img);(su.shots||[]).forEach(sh=>{if(sh.frame)k.add(sh.frame);});}));}catch(e){}return [...k];}
 async function idbLocal(key){const d=await idbOpen();if(!d)return null;try{return await new Promise(res=>{const q=d.transaction('img').objectStore('img').get(key);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null);});}catch(e){return null;}}
-async function pushImages(json){let p;try{p=JSON.parse(json);}catch(e){return;}for(const k of imgKeysOf(p)){const v=IMG[k]||await idbLocal(k);if(v)try{await CWAIT(IMGCOL().doc(k).set({data:v}));}catch(e){}}}
-// My library: the first time a browser signs in, its pieces join the account's; after that the account's copy is the one to follow
-async function mylibSync(){if(!ACCT_UID)return;try{const col=CFAccount.collection('shotplot-lib');const d=await col.doc('mine').get();const acc=d.exists?JSON.parse((d.data()||{}).json||'[]'):null;const loc=myLibLoad();
-    let merged;if(acc&&lsGet('lplot.libsync')===ACCT_UID)merged=acc;else{const m=new Map();(acc||[]).forEach(e=>m.set(e.key,e));loc.forEach(e=>m.set(e.key,e));merged=[...m.values()];}
-    if(JSON.stringify(merged)!==JSON.stringify(loc)){try{localStorage.setItem(MYLIB_KEY,JSON.stringify(merged));}catch(e){}myLibRegister();renderLib();}
-    if(!acc||JSON.stringify(merged)!==JSON.stringify(acc))await CWAIT(col.doc('mine').set({json:JSON.stringify(merged),updated:Date.now()}));
-    lsSet('lplot.libsync',ACCT_UID);}catch(e){}}
+async function pushImages(json){let p,ok=true;try{p=JSON.parse(json);}catch(e){return true;}const up=lsGet('lplot.imgup')||{};for(const k of imgKeysOf(p)){if(up[k]===ACCT_UID)continue;const v=IMG[k]||await idbLocal(k);if(v)try{await CWAIT(CFAccount.collection('shotplot-img').doc(k).set({data:v}));imgUp(k,1);}catch(e){ok=false;}}return ok;}
+/* ---- signing out takes the account's plans, their images and its library pieces off this browser. Nothing leaves before the
+   account has it: lplot.synced = the version of each plan the account holds, lplot.imgup = the images it holds ---- */
+function imgUp(k,own){if(!ACCT_UID||SPJ.id&&!own)return;const m=lsGet('lplot.imgup')||{};if(m[k]!==ACCT_UID){m[k]=ACCT_UID;lsSet('lplot.imgup',m);}}
+function synUp(id,at){const m=lsGet('lplot.synced')||{};m[id]=Math.max(m[id]||0,at||0);lsSet('lplot.synced',m);}
+async function idbKeys(){const d=await idbOpen();if(!d)return [];return new Promise(res=>{try{const q=d.transaction('img').objectStore('img').getAllKeys();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([]);}catch(e){res([]);}});}
+async function idbDrop(keys){const d=await idbOpen();if(!d||!keys.length)return;await new Promise(res=>{try{const t=d.transaction('img','readwrite');keys.forEach(k=>t.objectStore('img').delete(k));t.oncomplete=t.onerror=()=>res();}catch(e){res();}});}
+async function acctForget(uid){const own=ownGet(),syn=lsGet('lplot.synced')||{},all=lsGet('lplot.projects')||{},up=lsGet('lplot.imgup')||{},gone=[],hers=new Set();
+  Object.keys(own).filter(id=>own[id]===uid).forEach(id=>{const v=all[id];if(v){try{imgKeysOf(JSON.parse(v.json)).forEach(k=>hers.add(k));}catch(e){}if((syn[id]||0)<(v.updated||0))return;delete all[id];gone.push(id);}delete own[id];delete syn[id];});
+  lsSet('lplot.projects',all);lsSet('lplot.owner',own);lsSet('lplot.synced',syn);if(gone.includes(lsGet('lplot.last')))try{localStorage.removeItem('lplot.last');}catch(e){}
+  const kept=new Set();Object.values(all).forEach(v=>{try{imgKeysOf(JSON.parse(v.json)).forEach(k=>kept.add(k));}catch(e){}});
+  const drop=(await idbKeys()).filter(k=>!kept.has(k)&&(up[k]===uid||!hers.has(k)));await idbDrop(drop);drop.forEach(k=>{delete IMG[k];delete up[k];});lsSet('lplot.imgup',up);
+  const b=lsGet(LIBBASE);if(b&&b.uid===uid){const K=new Set(b.keys);try{localStorage.setItem(MYLIB_KEY,JSON.stringify(myLibLoad().filter(e=>!K.has(e.key))));localStorage.removeItem(LIBBASE);}catch(e){}myLibRegister();renderLib();}
+  try{localStorage.removeItem('lplot.libsync');}catch(e){}return gone;}
+// signed out somewhere else (another tab, another tool): the same, without losing what the account doesn't have yet
+async function acctLeft(uid){clearTimeout(saveTimer);const team=!!SPJ.id;if(team){dirty=false;spClose(true);}else if(dirty)await doSave();await acctForget(uid);if(team||!(lsGet('lplot.projects')||{})[projId])openLocal();}
+// before signing out here: every plan and image is in the account. false = it can't be reached
+async function acctHolds(){const own=ownGet(),all=lsGet('lplot.projects')||{};const mine=Object.keys(own).filter(id=>own[id]===ACCT_UID&&all[id]);
+  try{const at={};(await CWAIT(PCOL().get({source:'server'}))).docs.forEach(d=>at[d.id]=d.data().updated||0);
+    for(const id of mine){const v=all[id];if((at[id]||0)<(v.updated||0)&&!(v.json.length>PLAN_ROOM()))await CWAIT(PCOL().doc(id).set({title:v.title||'Untitled',updated:v.updated||0,json:v.json})).then(()=>{at[id]=v.updated||0;});if((at[id]||0)>=(v.updated||0))synUp(id,v.updated);if(!(await pushImages(v.json)))return false;}
+    await mylibSync();return true;}catch(e){return false;}}
+/* the plan to show when the one that was open is gone: the newest in this browser, else the example */
+function openLocal(){const L=Object.entries(lsGet('lplot.projects')||{}).filter(([,v])=>v&&v.json).sort((a,b)=>(b[1].updated||0)-(a[1].updated||0));const ex=v=>/"example":true/.test(v.json.slice(0,4000));const p=L.find(x=>!ex(x[1]))||L[0];if(p)loadProject(p[0],p[1].json);else newProject(true);}
+/* My library: this browser and the account are merged piece by piece, against the pieces both had last time (LIBBASE), so
+   nothing saved signed out is lost, two devices add to it, and a piece removed on one is removed on the other */
+const LIBBASE='lplot.libbase';let LIBQ=Promise.resolve();
+function mylibSync(){return LIBQ=LIBQ.then(mylibSync0,mylibSync0);}
+async function mylibSync0(){const uid=ACCT_UID;if(!uid)return;try{const ref=CFAccount.collection('shotplot-lib').doc('mine');const b=lsGet(LIBBASE),base=new Set(b&&b.uid===uid?b.keys:[]);const loc=myLibLoad(),lk=new Set(loc.map(e=>e.key));let out=null;
+    await CWAIT(CFAccount.db().runTransaction(async tx=>{const d=await tx.get(ref);let acc=[];if(d.exists)try{acc=JSON.parse((d.data()||{}).json||'[]');}catch(e){}const ak=new Set(acc.map(e=>e.key));
+      out=acc.filter(e=>lk.has(e.key)||!base.has(e.key)).concat(loc.filter(e=>!ak.has(e.key)&&!base.has(e.key)));if(!d.exists&&!out.length)return;if(JSON.stringify(out)!==JSON.stringify(acc))tx.set(ref,{json:JSON.stringify(out),updated:Date.now()});}));
+    if(!out||ACCT_UID!==uid)return;const now=myLibLoad(),nk=new Set(now.map(e=>e.key)),ok=new Set(out.map(e=>e.key));const next=out.filter(e=>!lk.has(e.key)||nk.has(e.key)).concat(now.filter(e=>!ok.has(e.key)&&!lk.has(e.key)));
+    if(JSON.stringify(next)!==JSON.stringify(now)){try{localStorage.setItem(MYLIB_KEY,JSON.stringify(next));}catch(e){}myLibRegister();renderLib();}
+    lsSet(LIBBASE,{uid,keys:[...ok]});}catch(e){}}
+window.addEventListener('online',()=>{if(ACCT_UID){mylibSync();if(!GV.prodsAt)gvOpened();}});
 // on signing in: move this browser's projects (and their images) into the account, then open the newest
 async function connectAccount(){setStat('busy','Syncing with your account…');
   try{const loc=lsGet('lplot.projects')||{};const fresh=untouchedDemo(projId)||(!loc[projId]&&!undoStack.length);const list=await listProjects();
     // only move anything once the account has answered, so an old copy here can never replace a newer one there
     if(!LIST_OK){if(connectTry<6){const wait=[5,10,20,30,60,120][connectTry++]*1000;setStat('busy','Couldn’t load your account’s projects yet · trying again');setTimeout(()=>{if(ACCT_UID)connectAccount();},wait);}else setStat('warn','Couldn’t reach your account. Saved in this browser; open Projects to try again.');return;}
-    const own=ownGet();let n=0;
+    const own=ownGet();let n=0;list.forEach(p=>{const l=loc[p.id];if(p.where==='account'&&l){own[p.id]=ACCT_UID;if((p.updated||0)>=(l.updated||0))synUp(p.id,l.updated);}});
     for(const p of list){if(p.where!=='browser'||!loc[p.id]||!p.json||untouchedDemo(p.id))continue;if(own[p.id]&&own[p.id]!==ACCT_UID)continue;
-      try{await CWAIT(PCOL().doc(p.id).set({title:p.title||'Untitled',updated:p.updated||0,json:p.json}));}catch(e){if(!(e&&e.code==='pending'))continue;}
+      try{await CWAIT(PCOL().doc(p.id).set({title:p.title||'Untitled',updated:p.updated||0,json:p.json}));synUp(p.id,p.updated);}catch(e){if(!(e&&e.code==='pending'))continue;}
       own[p.id]=ACCT_UID;n++;await pushImages(p.json);}
     lsSet('lplot.owner',own);
     if(n)setTimeout(()=>toast(`Moved ${n} project${n===1?'':'s'} from this browser into your account`),2600);
@@ -2055,14 +2112,14 @@ async function connectAccount(){setStat('busy','Syncing with your account…');
     const cur=list.find(p=>p.id===projId);
     if((fresh||firstHere)&&!dirty&&!undoStack.length){const others=list.filter(p=>p.json&&p.id!==projId&&!untouchedDemo(p.id));
       let keep=false;try{keep=fresh&&!firstHere&&!!sessionStorage.getItem('lplot.keepex');}catch(_){}
-      if(others.length&&!keep&&!$('#modal').classList.contains('open'))setTimeout(()=>{if(!$('#modal').classList.contains('open'))openProjects(true);},350);}
+      if(others.length&&!keep&&!GVQ.get('grove')&&!$('#modal').classList.contains('open'))setTimeout(()=>{if(!$('#modal').classList.contains('open'))openProjects(true);},350);}
     else if(cur&&cur.where==='account'&&(cur.updated||0)>(P.updated||0)&&!undoStack.length&&!dirty)loadProject(cur.id,cur.json);
     await mylibSync();
-    if(!saving&&!dirty)setStat('ok','Saved to your account');}
+    if(!saving&&!dirty)setStat('ok','Saved to your account');SIGN_OK();gvOpened();}
   catch(e){setStat('warn',e&&e.code==='permission-denied'?CFAccount.friendly(e):'Couldn’t reach your account. Saved in this browser.');}}
 const stoOpen=()=>$('#modal').classList.contains('open')&&!!$('#modalBox [data-sto]');
 function renderAcctBtn(){const b=$('#bAcct');if(!b)return;if(!ACCT_FB){b.hidden=true;return;}b.hidden=false;const u=ACCT_UID&&CFAccount.user();
-  if(u){const nm=(u.displayName||'').trim()||u.email||'Account';b.className='btn on';b.innerHTML=`<span class="av">${esc((nm[0]||'A').toUpperCase())}</span><span class="nm">${esc(nm)}</span>`;b.title='Signed in as '+nm+(u.email&&nm!==u.email?' ('+u.email+')':'')+'. Account and saving.';}
+  if(u){const nm=(u.displayName||'').trim()||u.email||'Account';b.className='btn on';b.innerHTML=`<span class="av">${esc((nm[0]||'A').toUpperCase())}</span><span class="nm">${esc(nm)}</span>`;b.setAttribute('aria-label',nm);b.title='Signed in as '+nm+(u.email&&nm!==u.email?' ('+u.email+')':'')+'. Account and saving.';}
   else{b.className='btn out';b.innerHTML='<svg class="acIco" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="6.2" r="3.2"/><path d="M2.8 16c.7-3.2 3.2-5 6.2-5s5.5 1.8 6.2 5"/></svg><span class="lbl">Sign in</span>';b.title='Sign in to keep your projects in your account';b.setAttribute('aria-label','Sign in');}}
 function acctHTML(){
   if(!ACCT_FB)return `<div class="stoBox"><h4>Your account</h4><p>${DB?'Your projects save to your Claude account.':'Saved in this browser.'}</p></div>`;
@@ -2072,7 +2129,7 @@ function acctHTML(){
     return `<div class="stoBox"><h4>Your Clementine Films account</h4><p>Signed in as <b>${esc(nm||u.email||'you')}</b>${nm&&u.email?' ('+esc(u.email)+')':''}. Your projects save to your account and open in any browser where you sign in, on a computer, phone or iPad. The same account works for Script Desk.</p>
       ${unverified?`<p style="color:var(--amber2)!important">Check your inbox for the link to confirm your email address. <button class="btn sm" data-ac="resend">Send it again</button></p>`:''}
       <p style="margin:4px 0 6px"><b>Name on your account</b></p><div style="display:flex;gap:6px;margin-bottom:10px"><input class="in" id="acName" autocomplete="name" maxlength="60" placeholder="Your name" value="${esc(u.displayName||'')}" style="margin:0"><button class="btn" data-ac="name">Save</button></div>
-      <button class="btn" data-ac="signout">Sign out</button><button class="btn danger" data-ac="signoutClear">Sign out and remove from this browser</button><p class="acErr" id="acErr"></p></div>`;}
+      <button class="btn" data-ac="signout">Sign Out</button><p class="acErr" id="acErr"></p></div>`;}
   return `<div class="stoBox"><h4>Your Clementine Films account</h4><p>Sign in to keep your projects in your account and open them in any browser, on a computer, phone or iPad. The same account works for Script Desk. Projects already in this browser move into your account when you first sign in.</p>
     <button class="btn pri" data-ac="google">Continue with Google</button>
     <p style="margin:12px 0 6px"><b>Or use your email</b></p>
@@ -2090,13 +2147,10 @@ async function acctAct(a,root){root=root||$('#modalBox');const $r=q=>root.queryS
     else if(a==='reset'){if(!em())return err('Enter your email above, then choose Forgot password.');await CFAccount.reset(em());ok('If there’s an account for '+em().trim()+', a reset link is on its way. Check your inbox.');}
     else if(a==='name'){await CFAccount.setName(($r('#acName')||{}).value||'');renderAcctBtn();openAcct();toast('Name saved');}
     else if(a==='resend'){await CFAccount.resend();ok('Sent. Check your inbox.');}
-    else if(a==='signout'||a==='signoutClear'){
-      if(dirty)await doSave();
-      if(!(await CFAccount.synced(8000)))return err('Some changes haven’t reached your account yet. Connect to the internet, wait a moment, then sign out.');
-      acctFlag(false);
-      if(a==='signoutClear'){const own=ownGet(),all=lsGet('lplot.projects')||{};Object.keys(own).filter(id=>own[id]===ACCT_UID).forEach(id=>{delete all[id];delete own[id];});lsSet('lplot.projects',all);lsSet('lplot.owner',own);try{localStorage.removeItem('lplot.last');localStorage.removeItem('lplot.libsync');}catch(e){}
-        await CFAccount.signOut();await CFAccount.clearDevice();location.reload();return;}
-      await CFAccount.signOut();toast('Signed out. This project stays in this browser.');}
+    else if(a==='signout'){const wait='Some changes haven’t reached your account yet. Connect to the internet, wait a moment, then sign out.';const uid=ACCT_UID;
+      clearTimeout(saveTimer);while(saving)await new Promise(r=>setTimeout(r,200));clearTimeout(saveTimer);if(dirty){await doSave();if(dirty)return err(wait);}
+      if(!(await CFAccount.synced(8000))||!(await acctHolds()))return err(wait);
+      LEAVING=true;try{if(SPJ.id)spClose(true);await acctForget(uid);acctFlag(false);await CFAccount.signOut();await CFAccount.clearDevice();}finally{location.reload();}return;}
   }catch(e){err(CFAccount.friendly(e));}}
 function openAcct(){openModal(`<h3 data-sto>Account and saving</h3>${acctHTML()}
     <div class="stoBox"><h4>This browser</h4><p>${ACCT_UID?'This browser also keeps a working copy, so you can keep going offline.':'Your projects save in this browser as you work. They stay only on this computer, in this browser, and clearing your browsing data erases them.'}</p></div>
@@ -2123,7 +2177,7 @@ async function doSave(){
   if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(doSave,800);return;}
   saving=true;dirty=false;const json=JSON.stringify(P);{const d=demoIds();if(projId===DEMO_ID&&!d[projId]&&!undoStack.length){d[projId]=hashP();lsSet('lplot.demos',d);}else if(d[projId]&&d[projId]!==hashP()){delete d[projId];lsSet('lplot.demos',d);if(projId===DEMO_ID)DEMO_ID=null;}}
   const all=lsGet('lplot.projects')||{};all[projId]={title:P.title,updated:P.updated,json};const localOK=lsSet('lplot.projects',all);lsSet('lplot.last',projId);
-  if(CLOUD()&&!(ACCT_UID&&untouchedDemo(projId))){try{if(json.length>(ACCT_UID?900000:240000))throw {code:'too_big'};await CWAIT(PCOL().doc(projId).set({title:P.title,updated:P.updated,json}));cloudOK=true;if(ACCT_UID)ownSet(projId);setStat('ok','Saved to your account');}
+  if(CLOUD()&&!(ACCT_UID&&untouchedDemo(projId))){try{if(json.length>PLAN_ROOM())throw {code:'too_big'};{const id=projId,at=P.updated;await CWAIT(PCOL().doc(id).set({title:P.title,updated:at,json}));cloudOK=true;if(ACCT_UID){ownSet(id);synUp(id,at);}}setStat('ok','Saved to your account');}
     catch(err){const c=err&&err.code;if(c==='pending'){setStat('busy','Saved on this device · syncs to your account when you’re online');}else setStat('warn',c==='permission-denied'?CFAccount.friendly(err):c==='too_big'?'Project too large for cloud save, so export a JSON backup':c==='quota_exceeded'?'Cloud storage full, so export a JSON backup':localOK?'Saved in this browser only':'Not saved, so export a JSON backup');if(c==='unavailable'){dirty=true;setTimeout(doSave,4000);}}}
   else setStat(localOK?'ok':'warn',localOK?'Saved in this browser':'Not saved, so export a JSON backup');
   saving=false;if(dirty){clearTimeout(saveTimer);saveTimer=setTimeout(doSave,800);}
@@ -2132,14 +2186,21 @@ async function listProjects(){const out={};const loc=lsGet('lplot.projects')||{}
   LIST_OK=true;if(CLOUD()){LIST_OK=false;try{const snapq=await Promise.race([PCOL().get(),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);LIST_OK=true;snapq.docs.forEach(d=>{const v=d.data();if(!out[d.id]||(v.updated||0)>=(out[d.id].updated||0))out[d.id]={id:d.id,title:v.title,updated:v.updated,json:v.json,where:'account'};});}catch(e){}}
   return Object.values(out).sort((a,b)=>(b.updated||0)-(a.updated||0));}
 let LOADN=0;
-function loadProject(id,json){LOADN++;try{P=normalize(JSON.parse(json));}catch(e){toast('Could not read that project');return;}projId=id;V.sceneId=V.setupId=V.shotId=null;V.sel=null;fixView();undoStack=[];redoStack=[];lsSet('lplot.last',id);changed(true,true);setTimeout(fit,30);setStat('ok',CLOUD()?'Saved to your account':'Saved in this browser');}
-function newProject(demo){LOADN++;P=demo?demoProject():normalize({v:1,title:'Untitled Production',scenes:[mkScene(1)]});projId='p'+rid();DEMO_ID=demo?projId:null;V.sceneId=V.setupId=V.shotId=null;V.sel=null;fixView();undoStack=[];redoStack=[];changed();setTimeout(fit,30);}
+// leaving an example nobody touched takes it off the list
+function dropDemo(id){const all=lsGet('lplot.projects')||{};delete all[id];lsSet('lplot.projects',all);const d=demoIds();delete d[id];lsSet('lplot.demos',d);if(DEMO_ID===id)DEMO_ID=null;}
+const demoLeft=to=>{const id=projId;return !!P&&!SPJ.id&&!SHARE_ID&&id!==to&&untouchedDemo(id)?id:null;};
+function loadProject(id,json){const left=demoLeft(id);loadProject0(id,json);if(left&&projId!==left)dropDemo(left);}
+function loadProject0(id,json){LOADN++;try{P=normalize(JSON.parse(json));}catch(e){toast('Could not read that project');return;}projId=id;V.sceneId=V.setupId=V.shotId=null;V.sel=null;fixView();undoStack=[];redoStack=[];lsSet('lplot.last',id);changed(true,true);setTimeout(fit,30);setStat('ok',CLOUD()?'Saved to your account':'Saved in this browser');}
+function newProject(demo){const left=demoLeft();if(demo)Object.keys(demoIds()).filter(id=>id!==projId).forEach(dropDemo);newProject0(demo);if(left)dropDemo(left);}
+function newProject0(demo){LOADN++;P=demo?demoProject():normalize({v:1,title:'Untitled Production',scenes:[mkScene(1)]});projId='p'+rid();DEMO_ID=demo?projId:null;V.sceneId=V.setupId=V.shotId=null;V.sel=null;fixView();undoStack=[];redoStack=[];changed();setTimeout(fit,30);}
+// back from Google on a Home Screen or Dock app, where signing in leaves the page
+async function googleBack(){let ok=true;try{ok=await CFAccount.returned();}catch(e){ok=false;}if(!ok&&!CFAccount.user()){showWelcome();const e=$('#welcome #acErr');if(e)e.textContent='Google Sign-In Didn’t Finish. Try Again.';}}
 async function boot(){
   // local first, instantly
   const last=lsGet('lplot.last');const loc=lsGet('lplot.projects')||{};
-  if(last&&loc[last])loadProject(last,loc[last].json);else newProject(true);
+  if(last&&loc[last])loadProject(last,loc[last].json);else openLocal();
   if(!(window.claude&&window.claude.use)){setStat('ok','Saved in this browser');renderAcctBtn();let signed=false;try{signed=!!localStorage.getItem('cf.acct');}catch(e){}
-    if(ACCT_FB&&signed)startAccount().catch(()=>{});else if(ACCT_FB&&!lsGet('lplot.welcomed'))showWelcome();return;}
+    if(ACCT_FB&&signed)startAccount().catch(()=>{});else if(ACCT_FB&&CFAccount.returning())startAccount().catch(()=>{});else if(ACCT_FB&&!lsGet('lplot.welcomed'))showWelcome();if(ACCT_FB&&CFAccount.returning())googleBack();return;}
   try{
     const [u,d,dl]=await Promise.all([window.claude.use('user'),window.claude.use('db'),window.claude.use('downloads')]);
     downloadsNS=dl||null;
@@ -2154,8 +2215,8 @@ async function boot(){
 /* ============================================================
    Modal helpers, projects, help
    ============================================================ */
-function openModal(html,cls){const mb=$('#modalBox');mb.onclick=null;mb.onchange=null;mb.oninput=null;mb.onkeydown=null;mb.className=cls||'';mb.innerHTML=html;$('#modal').classList.add('open');}
-function closeModal(){$('#modal').classList.remove('open');}
+function openModal(html,cls){const mb=$('#modalBox');mb.onclick=null;mb.onchange=null;mb.oninput=null;mb.onkeydown=null;mb.className=cls||'';mb.innerHTML=html;$('#modal').classList.add('open');winSwap();}
+function closeModal(){$('#modal').classList.remove('open');winSwap();}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal();});
 function confirmBox(title,body,fn){openModal(`<h3>${esc(title)}</h3><div style="color:var(--sub)">${esc(body)}</div><div class="mFoot"><button class="btn" data-close>Cancel</button><button class="btn pri" id="mOK" style="background:var(--red);border-color:var(--red);color:#fff">Delete</button></div>`);$('#mOK').onclick=()=>{closeModal();fn();};}
 function showText(title,t){openModal(`<h3>${esc(title)}</h3><textarea class="in" style="height:300px;font:12px var(--mono)">${esc(t)}</textarea><div class="mFoot"><button class="btn" data-close>Close</button></div>`);}
@@ -2164,14 +2225,16 @@ async function openProjects(pick){openModal('<h3>Projects</h3><div class="empty"
   const demoOpen=untouchedDemo(projId);if(pick)list=list.filter(p=>!untouchedDemo(p.id));
   const where=ACCT_UID?(LIST_OK?list.filter(p=>p.where==='account').length+' in your Clementine Films account. ':'')+'Saved to your account, so they open in any browser where you sign in.':DB?'Saved to your Claude account, so they appear wherever you open this page signed in.':'Saved in this browser only. Sign in from the top bar to keep them in your account.';
   openModal(`<h3>${pick?'Your projects':'Projects'}</h3>${ACCT_UID&&!LIST_OK?'<div class="stoBox"><p class="acErr" style="margin:0 0 6px!important">Couldn’t reach your account just now, so this list only shows the projects saved in this browser.</p><button class="btn sm" id="mRetry">Try again</button></div>':''}<div class="pSub">${pick?'Pick a project to open, or start a new one. ':''}${where}</div>${list.map(p=>`<div class="projRow ${p.id===projId&&!pick?'cur':''}"><div><b>${esc(p.title)}</b><small>${p.updated?new Date(p.updated).toLocaleString():''}</small></div>${p.id===projId&&!pick?'<span style="font-size:11px;color:var(--amber)">open</span>':`<button class="btn sm${pick?' pri':''}" data-open="${p.id}">Open</button><button class="btn sm danger" data-delp="${p.id}">Delete</button>`}</div>`).join('')||'<div class="empty">No projects yet.</div>'}
-  <div class="mFoot" style="justify-content:space-between"><div style="display:flex;gap:6px"><button class="btn${pick?' pri':''}" id="mNew">New blank project</button><button class="btn" id="mDemo">${pick?'Start from the example':'New example project'}</button>${pick?'':'<button class="btn" id="mShare">Share this plan…</button>'}</div><button class="btn" data-close ${pick?'data-keepex':''}>${pick&&demoOpen?'Look at the example':'Close'}</button></div>`);
-  const dropDemo=old=>{if(DEMO_ID===old&&untouchedDemo(old)){const all=lsGet('lplot.projects')||{};delete all[old];lsSet('lplot.projects',all);const d=demoIds();delete d[old];lsSet('lplot.demos',d);DEMO_ID=null;}};
-  $('#modalBox').onclick=async e=>{if(e.target.closest('[data-keepex]')){try{sessionStorage.setItem('lplot.keepex','1');}catch(_){}}const o=e.target.closest('[data-open]');if(o){const p=list.find(x=>x.id===o.dataset.open);if(p){clearTimeout(saveTimer);if(dirty)await doSave();const old=projId;loadProject(p.id,p.json);dropDemo(old);closeModal();}return;}
+  <div class="mFoot" style="justify-content:space-between"><div style="display:flex;gap:6px"><button class="btn${pick?' pri':''}" id="mNew">New blank project</button><button class="btn" id="mDemo">${pick?'Start from the example':'New example project'}</button>${pick?'':''+(mayShare()?'<button class="btn" id="mShare">Share this plan…</button>':'')}</div><button class="btn" data-close ${pick?'data-keepex':''}>${pick&&demoOpen?'Look at the example':'Close'}</button></div>`);
+  $('#modalBox').onclick=async e=>{if(e.target.closest('[data-keepex]')){try{sessionStorage.setItem('lplot.keepex','1');}catch(_){}}const o=e.target.closest('[data-open]');if(o){const p=list.find(x=>x.id===o.dataset.open);if(p){clearTimeout(saveTimer);if(dirty)await doSave();loadProject(p.id,p.json);closeModal();}return;}
     const d=e.target.closest('[data-delp]');if(d){if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Delete for good?';setTimeout(()=>{if(d.isConnected){d.dataset.sure='';d.textContent='Delete';}},4000);return;}
-      const id=d.dataset.delp;const all=lsGet('lplot.projects')||{};delete all[id];lsSet('lplot.projects',all);if(CLOUD()){try{await PCOL().doc(id).delete();}catch(err){}}d.closest('.projRow').remove();toast('Project deleted');return;}
+      const id=d.dataset.delp;if(ACCT_UID){d.disabled=true;try{for(const x of (await CWAIT(CFAccount.shareList('shotplot'))).filter(x=>x.project===id&&!x.off))await CWAIT(CFAccount.shareSet(x.id,{off:true}));}catch(err){d.disabled=false;d.dataset.sure='';d.textContent='Delete';toast('Not deleted: its share links couldn’t be turned off. Check your connection.',5000);return;}}
+      const all=lsGet('lplot.projects')||{};delete all[id];lsSet('lplot.projects',all);if(CLOUD()){try{await PCOL().doc(id).delete();}catch(err){}}{const o=ownGet();delete o[id];lsSet('lplot.owner',o);}d.closest('.projRow').remove();toast('Project deleted');return;}
     if(e.target.id==='mRetry'){openProjects(pick);return;}
-    if(e.target.id==='mNew'){if(dirty)await doSave();const old=projId;newProject(false);dropDemo(old);closeModal();}
-    if(e.target.id==='mDemo'){if(dirty)await doSave();if(pick&&demoOpen){try{sessionStorage.setItem('lplot.keepex','1');}catch(_){}closeModal();return;}newProject(true);closeModal();}};
+    if(e.target.id==='mNew'){if(dirty)await doSave();newProject(false);closeModal();}
+    if(e.target.id==='mDemo'){if(dirty)await doSave();if(pick&&demoOpen){try{sessionStorage.setItem('lplot.keepex','1');}catch(_){}closeModal();return;}
+      // an example that was changed is somebody's work: it is opened, not joined by a second one
+      if(P.example&&!SPJ.id){closeModal();return;}const ex=list.find(p=>p.json&&!untouchedDemo(p.id)&&/"example":true/.test(p.json));if(ex)loadProject(ex.id,ex.json);else newProject(true);closeModal();}};
 }
 $('#bProjects').onclick=()=>openProjects(false);
 $('#bHelp').onclick=()=>openModal(`<h3>How to use it</h3>
@@ -2249,10 +2312,10 @@ function openShotList(){
    <div class="slWrap"><table class="t"><tr><th>Sc</th><th>Setup</th><th>Shot</th><th>Size</th><th>Angle</th><th>Move</th><th>Lens</th><th>Description</th><th>Cast</th><th style="text-align:right">Lights</th><th style="text-align:right">Power</th><th>Script</th><th>Status</th><th></th></tr>${body}</table></div>
    <div class="mFoot" style="justify-content:space-between"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="slImport">Import a shot list…</button><button class="btn" id="slSD">Import from Script Desk…</button><button class="btn" id="slGV">From The Grove…</button><button class="btn" id="slCSV">Download CSV</button><button class="btn" id="slCopy">Copy for a spreadsheet</button></div><button class="btn pri" data-close>Done</button></div>`,'wide');
   let snapped=false;const mb=$('#modalBox');
-  mb.onchange=e=>{const t=e.target;if(!t.dataset.sl)return;const r=allShots().find(x=>x.sh.id===t.dataset.sl);if(!r)return;if(t.dataset.k==='num'){const v=t.value.trim();if(!v||v===r.sh.num){t.value=r.sh.num;return;}if(shotTaken(r.sc,v,r.sh)){sayTaken(r.sc,v);t.value=r.sh.num;return;}t.value=v;}if(!snapped){snap();snapped=true;}r.sh[t.dataset.k]=t.value;changed(true);};
+  mb.onchange=e=>{const t=e.target;if(!t.dataset.sl)return;const r=allShots().find(x=>x.sh.id===t.dataset.sl);if(!r)return;if(t.dataset.k==='num'){const v=t.value.trim();if(!v||v===r.sh.num){t.value=r.sh.num;return;}if(shotTaken(r.sc,v,r.sh)){sayTaken(r.sc,v);t.value=r.sh.num;return;}t.value=v;}if(!snapped){snap();snapped=true;}r.sh[t.dataset.k]=t.value;if(t.dataset.k==='num')delete r.sh.ph;changed(true);};
   mb.onclick=e=>{const g=e.target.closest('[data-goto]');if(g){closeModal();gotoShot(g.dataset.goto);return;}
     if(e.target.id==='slCSV')saveFile(`shot-list-${slug(P.title)}.csv`,shotRowsCSV());
-    if(e.target.id==='slCopy'){const tsv=shotRowsCSV().split('\n').map(l=>{const out=[];let cur='',q=false;for(let i=0;i<l.length;i++){const c=l[i];if(q){if(c==='"'){if(l[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}else if(c==='"')q=true;else if(c===','){out.push(cur);cur='';}else cur+=c;}out.push(cur);return out.map(x=>x.replace(/\s+/g,' ')).join('\t');}).join('\n');navigator.clipboard.writeText(tsv).then(()=>toast('Shot list copied — paste it into Sheets or Excel'),()=>showText('Shot list',tsv));}
+    if(e.target.id==='slCopy'&&mayTake()){const tsv=shotRowsCSV().split('\n').map(l=>{const out=[];let cur='',q=false;for(let i=0;i<l.length;i++){const c=l[i];if(q){if(c==='"'){if(l[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}else if(c==='"')q=true;else if(c===','){out.push(cur);cur='';}else cur+=c;}out.push(cur);return out.map(x=>x.replace(/\s+/g,' ')).join('\t');}).join('\n');navigator.clipboard.writeText(tsv).then(()=>toast('Shot list copied — paste it into Sheets or Excel'),()=>showText('Shot list',tsv));}
     if(e.target.id==='slImport')openShotImport();if(e.target.id==='slSD')openSDImport();if(e.target.id==='slGV')gsPick();};
 }
 function parseDelimited(txt){const d=txt.indexOf('\t')>=0?'\t':',';const rows=[];let row=[],cur='',q=false;
@@ -2263,13 +2326,13 @@ function importShotList(txt){const rows=parseDelimited(txt);if(rows.length<2)ret
   if(ix.shot<0&&ix.desc<0)return {err:'I couldn’t find a "Shot" or "Description" column in the first row.'};
   snap();let added=0,updated=0;const blank=sh=>!sh.desc&&!sh.items.length&&!sh.notes&&!(sh.cover||[]).length&&!sh._imp;const pick=(list,v)=>list.find(o=>o.toLowerCase()===v.toLowerCase())||v;
   rows.slice(1).forEach(r=>{const g=k=>ix[k]>=0?String(r[ix[k]]||'').trim():'';
-    const scNum=g('scene').replace(/^sc(ene)?\.?\s*/i,'')||String(scene().num);let sc=P.scenes.find(s=>String(s.num).toLowerCase()===scNum.toLowerCase());if(!sc){sc=mkScene(scNum,P.scenes);P.scenes.push(sc);}
-    let su=sc.setups[0];const sn=g('setup');if(sn){const nm=/^set-?up/i.test(sn)?sn:'Setup '+sn;su=sc.setups.find(s=>s.name.toLowerCase()===nm.toLowerCase()||s.name.toLowerCase().startsWith(nm.toLowerCase()+' '));
+    const scNum=g('scene').replace(/^sc(ene)?\.?\s*/i,'')||String(scene().num);const sn=g('setup');let sc=sceneByNum(scNum,shotOf(scNum,g('shot')),sn&&(/^set-?up/i.test(sn)?sn:'Setup '+sn));if(!sc){sc=mkScene(scNum,P.scenes);P.scenes.push(sc);}
+    let su=sc.setups[0];if(sn){const nm=/^set-?up/i.test(sn)?sn:'Setup '+sn;su=sc.setups.find(s=>s.name.toLowerCase()===nm.toLowerCase()||s.name.toLowerCase().startsWith(nm.toLowerCase()+' '));
       if(!su){const f=sc.setups[0];if(sc.setups.length===1&&!f.items.length&&f.shots.every(blank)&&f.name==='Setup A'&&!f._imp){su=f;su.name=nm;}else{su=mkSetup(nm);sc.setups.push(su);}}su._imp=1;}
     let num=g('shot');if(/^[a-z]{1,2}$/i.test(num))num=scBase(sc)+num.toUpperCase();
     let sh=null;if(num)sc.setups.forEach(s=>s.shots.forEach(x=>{if(String(x.num).toLowerCase()===num.toLowerCase())sh=x;}));
     if(sh)updated++;else{sh=su.shots.find(blank);if(sh){if(num)sh.num=num;}else{sh=mkShot(num||nextShotNum(sc));su.shots.push(sh);seedShot(su,sh);}added++;}
-    sh._imp=1;if(g('size'))sh.size=pick(SIZES,g('size'));if(g('angle'))sh.angle=pick(ANGLES,g('angle'));if(g('move'))sh.move=pick(MOVES,g('move'));if(g('desc'))sh.desc=g('desc');
+    sh._imp=1;delete sh.ph;if(g('size'))sh.size=pick(SIZES,g('size'));if(g('angle'))sh.angle=pick(ANGLES,g('angle'));if(g('move'))sh.move=pick(MOVES,g('move'));if(g('desc'))sh.desc=g('desc');
     const nt=[g('notes'),g('lens')?'Lens: '+g('lens'):''].filter(Boolean).join(' · ');if(nt)sh.notes=nt;});
   P.scenes.forEach(sc=>sc.setups.forEach(su=>{delete su._imp;su.shots.forEach(sh=>delete sh._imp);}));normalize(P);fixView();changed();return {added,updated};}
 function openShotImport(){openModal(`<h3>Import a shot list</h3><div class="pSub">Copy the rows from Google Sheets, Excel or a CSV (including the header row) and paste them below. Columns it understands: <b>Scene, Setup, Shot, Size, Angle, Movement, Lens, Description, Notes</b>. It also reads your <b>Shotlist Sequencer</b>: copy the Shot List MASTER tab (title rows are fine). Its Light letters become setups, the Lighting Key’s Build marks turnarounds, Scheduled On fills the shooting days, and its shot types and moves are translated. Shots that already exist are updated; new ones are added with an empty diagram ready to draw.</div>
@@ -2282,10 +2345,10 @@ function applyScriptDesk(o,withText){const IE={'INT':'INT.','EXT':'EXT.','INT/EX
   /* Dec 16: Script Desk's copy now sends the time of day alone (tod), tags apart (mods: Flashback, Intercut…), CONTINUOUS / LATER
      apart (rel), and parts as "14 pt 1", "14 pt 2" (base 14) with a key that stays the same when a scene is renumbered. A scene is
      found by that key first, so a renumbered scene keeps its plan; its shots are named by the scene's number across its parts. */
-  o.scenes.forEach(x=>{const num=String(x.num||'').trim();if(!num)return;let sc=(x.key&&P.scenes.find(s=>s.sdKey===x.key))||P.scenes.find(s=>String(s.num).toLowerCase()===num.toLowerCase()&&(!s.sdKey||!x.key||s.sdKey===x.key));const fresh=!sc;if(!sc){sc=mkScene(num,P.scenes);P.scenes.push(sc);scN++;}else scU++;
-    if(sc.num!==num&&!P.scenes.some(s=>s!==sc&&String(s.num).toLowerCase()===num.toLowerCase()))sc.num=num;if(x.key)sc.sdKey=x.key;{const b=String(x.base||x.of||'').trim();if(x.pt&&b)sc.base=b;else delete sc.base;}
+  o.scenes.forEach(x=>{const num=String(x.num||'').trim();if(!num)return;let sc=(x.key&&P.scenes.find(s=>s.sdKey===x.key))||(x.sid&&P.scenes.find(s=>s.sid===x.sid))||P.scenes.find(s=>String(s.num).toLowerCase()===num.toLowerCase()&&(!s.sdKey||!x.key||s.sdKey===x.key))||(+x.pt===1&&x.base&&P.scenes.find(s=>!s.sdKey&&String(s.num).toLowerCase()===String(x.base).toLowerCase()))||null;const fresh=!sc;if(!sc){sc=mkScene(num,P.scenes);P.scenes.push(sc);scN++;}else scU++;
+    if(sc.num!==num&&!P.scenes.some(s=>s!==sc&&String(s.num).toLowerCase()===num.toLowerCase()))sc.num=num;if(x.key)sc.sdKey=x.key;if(x.sid)sc.sid=x.sid;{const b=String(x.base||x.of||'').trim();if(x.pt&&b)sc.base=b;else delete sc.base;}
     const own=fresh||sc.sd;if(x.ie&&IE[x.ie]&&(own||sc.loc==='LOCATION'))sc.ie=IE[x.ie];if(x.loc&&(own||sc.loc==='LOCATION'))sc.loc=x.loc;if(x.tod&&own)sc.tod=x.tod;if(own){if(Array.isArray(x.mods)&&x.mods.length)sc.mods=x.mods.slice();else delete sc.mods;}if(x.syn&&(!sc.desc||sc.sdDesc===sc.desc)){sc.desc=x.syn;sc.sdDesc=x.syn;}
-    const text=withText&&typeof x.text==='string'?x.text:null;if(text!=null){if(!sc.script||sc.sdH===sdHash(sc.script)){if(sc.script!==text){sc.script=text;sc.sdH=sdHash(text);}}else if(text&&text!==sc.script&&sc.sdTx!==sdHash(text))chg.push({kind:'text',sc:num,text});}sc.sd=1;
+    const text=withText&&!(o.noText||[]).includes(x)&&typeof x.text==='string'?x.text:null;if(text!=null){if(!sc.script||sc.sdH===sdHash(sc.script)){if(sc.script!==text){sc.script=text;sc.sdH=sdHash(text);}}else if(text&&text!==sc.script&&sc.sdTx!==sdHash(text))chg.push({kind:'text',sc:num,text});}sc.sd=1;
     (x.setups||[]).forEach(u=>{const sn=String(u.label||'').trim();if(!sn)return;let sh=u.id?byId(u.id):null;
       if(!sh&&u.id&&known.has(u.id)){chg.push({kind:'gone',id:u.id,label:sn,sc:num});return;}
       if(sh){if(sh.sdLabel!=null&&sh.sdLabel!==sn){if(sh.num===sh.sdLabel){chg.push({kind:'renamed',from:sh.num,to:sn});sh.num=sn;}else chg.push({kind:'diff',shId:sh.id,here:sh.num,sd:sn});}}
@@ -2307,15 +2370,19 @@ function sdSize(u){const map={'2-shot':'2-Shot'};const z=map[String(u.sz||'').to
 function sdMove(m){const t=String(m||'').toLowerCase();if(!t)return null;if(t==='dolly')return 'Dolly / track';if(t==='gimbal')return 'Steadicam / gimbal';return MOVES.find(x=>x.toLowerCase()===t)||null;}
 function importScriptDesk(raw){let o;try{o=typeof raw==='string'?JSON.parse(raw):raw;}catch(e){return {err:'That text isn’t a Script Desk file. In Script Desk, use More → Send to the Shot Plot, then paste or choose what it gives you.'};}
   if(!o||o.kind!=='scriptdesk-link'||!Array.isArray(o.scenes))return {err:'That isn’t a Script Desk link file.'};if(!o.scenes.length)return {err:'That file has no scenes in it.'};
-  snap();const before=JSON.stringify(P);let r=applyScriptDesk(o,true);r.text=true;
-  if(JSON.stringify(P).length>225000){P=JSON.parse(before);r=applyScriptDesk(o,false);r.text=false;}
+  snap();const before=JSON.stringify(P);let r=applyScriptDesk(o,true);r.left=[];
+  // script pages are left out only when the plan would be too big for the account, from the last scene back, and the scenes are named
+  let over=SPJ.id?0:JSON.stringify(P).length-PLAN_ROOM();if(over>0){const L=o.scenes.filter(x=>typeof x.text==='string'&&x.text);const out=[];while(over>0&&L.length){while(over>0&&L.length){const x=L.pop();out.unshift(x);over-=JSON.stringify(x.text).length;}
+      P=JSON.parse(before);r=applyScriptDesk(Object.assign({},o,{noText:out}),true);over=JSON.stringify(P).length-PLAN_ROOM();}
+    r.left=out.filter(x=>{const sc=P.scenes.find(s=>x.key&&s.sdKey===x.key)||sceneByNum(x.num);return !sc||(sc.script||'')!==x.text;}).map(x=>String(x.num));}
   normalize(P);fixView();changed();r.o=o;return r;}
 function openSDImport(){openModal(`<h3>Import from Script Desk</h3><div class="pSub">Each scene arrives with its heading and script pages, and each shot comes in linked to the lines it covers, in its setup. Importing again updates the same scenes and shots; anything you’ve drawn stays put.</div>
   ${ACCT_UID?`<div class="f"><label>Your scripts in Script Desk</label><div id="sdAcct" class="sdAcct"><div class="pSub">Loading your scripts…</div></div></div><div class="pSub" style="margin-top:12px"><b>Or from a file.</b> In Script Desk, choose Print &amp; Export → Send to the Shot Plot, then choose or paste what it gives you.</div>`:`<div class="pSub" style="margin:8px 0"><b>Signed in?</b> Sign in with your Clementine Films account to pick from the scripts you've saved in Script Desk. Or, in Script Desk, choose Print &amp; Export → Send to the Shot Plot and use the file here.</div>`}
   <div style="margin:10px 0"><button class="btn${ACCT_UID?'':' pri'}" id="sdPick">Choose the Script Desk file</button></div>
   <div class="f"><label>Or paste what you copied</label><textarea class="in" id="sdPaste" style="height:120px;font:11px var(--mono)" placeholder='{"kind":"scriptdesk-link", …}'></textarea></div>
   <div class="mFoot"><button class="btn" id="sdBack">Back</button><button class="btn pri" id="sdGo">Import pasted text</button></div>`);
-  const done=r=>{if(r.err){toast(r.err);return;}toast(`${r.scN} scene${r.scN===1?'':'s'} added, ${r.scU} updated · ${r.shN} shot${r.shN===1?'':'s'} added, ${r.shU} updated${r.text?'':' · script text left out: it would not fit in this project'}`);if(r.chg&&r.chg.length){openSDChanges(r);return;}openShotList();setTimeout(fit,50);};
+  const done=r=>{if(r.err){toast(r.err);return;}toast(`${r.scN} scene${r.scN===1?'':'s'} added, ${r.scU} updated · ${r.shN} shot${r.shN===1?'':'s'} added, ${r.shU} updated`);const next=()=>{if(r.chg&&r.chg.length){openSDChanges(r);return;}openShotList();setTimeout(fit,50);};
+    if(r.left&&r.left.length){openModal(`<h3>Script Text Left Out</h3><p>This plan is too large to hold every page. Everything else came in. These scenes have no new script text:</p><ul class="leftOut">${r.left.map(n=>`<li>Scene ${esc(n)}</li>`).join('')}</ul><div class="mFoot"><button class="btn pri" id="leftOk">Done</button></div>`);$('#leftOk').onclick=next;return;}next();};
   if(ACCT_UID)sdListAccount(done);
   $('#sdBack').onclick=openShotList;$('#sdGo').onclick=()=>{const t=$('#sdPaste').value.trim();if(!t){toast('Paste the copied text first');return;}done(importScriptDesk(t));};
   $('#sdPick').onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{const file=f.files[0];if(!file)return;try{done(importScriptDesk(await file.text()));}catch(e){toast('That file could not be read');}};f.click();};}
@@ -2326,7 +2393,7 @@ async function sdListAccount(done){const host=$('#sdAcct');if(!host)return;let c
   host.innerHTML=ms.length?ms.map(m=>{const l=ls[m.id];return `<button class="sdRow" data-sdid="${esc(m.id)}" ${l?'':'disabled'}><b>${esc(m.title||'Untitled')}</b><span>${l?`${l.scenes} scene${l.scenes===1?'':'s'} · ${l.shots} shot${l.shots===1?'':'s'}`:'Open it once in Script Desk to share it here'}</span><small>${m.updated?new Date(m.updated).toLocaleDateString():''}</small></button>`;}).join(''):'<div class="pSub">No scripts in your account yet. Import one in Script Desk while signed in.</div>';
   host.onclick=async e=>{const b=e.target.closest('[data-sdid]');if(!b||b.disabled)return;const id=b.dataset.sdid;b.querySelector('span').textContent='Loading…';
     try{const lm=await col.doc('l_'+id).get();const n=lm.exists?lm.data().n||0:0;let str='';for(let k=0;k<n;k++){const c=await col.doc('l_'+id+'_'+k).get();if(!c.exists)throw 0;str+=c.data().json;}sdPickScenes(JSON.parse(str),done);}catch(err){toast('That script couldn’t be loaded. Open it in Script Desk, then try again.');openSDImport();}};}
-function sdPickScenes(o,done){const has=x=>(x.setups||[]).length>0;const any=o.scenes.some(has);const pick=new Set(o.scenes.map((x,i)=>i).filter(i=>any?has(o.scenes[i]):false));
+function sdPickScenes(o,done){const has=x=>(x.setups||[]).length>0;const any=o.scenes.some(has);const pick=new Set(o.scenes.map((x,i)=>i).filter(i=>any?has(o.scenes[i]):true));
   const draw=()=>{openModal(`<h3>${esc(o.title||'Script')}${o.draft?' · '+esc(o.draft):''}</h3><div class="pSub">Choose the scenes to bring in. Scenes you've already imported are updated, not duplicated.</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${any?'<button class="btn sm" data-sp="shots">Scenes with shots</button>':''}<button class="btn sm" data-sp="all">All</button><button class="btn sm" data-sp="none">None</button></div>
     <div class="sdScenes">${o.scenes.map((x,i)=>`<label class="sdSc"><input type="checkbox" data-si="${i}" ${pick.has(i)?'checked':''}><b>${esc(x.num)}</b><span>${esc(x.slug||((x.ie||'')+' '+(x.loc||'')))}</span><small>${esc(x.pages||'')}${has(x)?` · ${x.setups.length} shot${x.setups.length===1?'':'s'}`:''}</small></label>`).join('')}</div>
@@ -2362,7 +2429,7 @@ function openSDChanges(r){const o=r.o;const all=o.scenes.flatMap(x=>(x.setups||[
       if(b.dataset.rl!=null){relink(c,b.dataset.to);return;}
       if(b.dataset.keep!=null){const f=sdFind(q=>q.id===c.shId);if(f){snap();delete f.sh.sdId;delete f.sh.sdFlag;delete f.sh.sdLabel;f.sh.sd=0;f.sh.sdUnlinked=1;changed();}c.done=1;draw();return;}
       if(b.dataset.use!=null){const f=sdFind(q=>q.id===c.shId);if(f){snap();f.sh.num=c.sd;changed();}c.done=1;draw();return;}
-      if(b.dataset.back!=null){P.sdKnown=(P.sdKnown||[]).filter(x=>x!==c.id);const r2=importScriptDesk(o);c.done=1;if(r2&&!r2.err)toast(`${c.label} added back`);draw();return;}
+      if(b.dataset.back!=null){P.sdKnown=(P.sdKnown||[]).filter(x=>x!==c.id);const r2=importScriptDesk(o);c.done=1;if(r2&&!r2.err){const id=x=>[x.kind,x.id||x.shId||x.sc||'',x.kind==='renamed'?x.from+'>'+x.to:x.kind==='diff'?x.sd:x.kind==='text'?sdHash(x.text||''):''].join('|');const have=new Set(r.chg.map(id));r2.chg.forEach(x=>{if(!have.has(id(x)))r.chg.push(x);});toast(`${c.label} added back`);}draw();return;}
       if(b.dataset.tx!=null||b.dataset.txk!=null){const sc=P.scenes.find(s=>String(s.num).toLowerCase()===String(c.sc).toLowerCase());if(sc){snap();if(b.dataset.tx!=null){sc.script=c.text;sc.sdH=sdHash(c.text);delete sc.sdTx;if(window.SPJ&&SPJ.id)spApplyLink();}else sc.sdTx=sdHash(c.text);changed();}c.done=1;draw();return;}
       if(b.dataset.ok!=null){c.done=1;draw();}};};
   draw();}
@@ -2390,7 +2457,7 @@ function panelClickExtra(e){const j=e.target.closest('[data-shotjump]');if(j){go
 function moveShotTo(id){const sc=scene(),su=setup(),sh=shot();let to=id==='__new'?null:sc.setups.find(x=>x.id===id);if(id!=='__new'&&(!to||to===su))return;snap();
   if(!to){to=mkSetup(nextSetupName(sc));sc.setups.push(to);}
   su.shots=su.shots.filter(x=>x.id!==sh.id);to.shots.push(sh);
-  if(!su.shots.length){if(!su.items.length&&!su.notes)sc.setups=sc.setups.filter(x=>x!==su);else su.shots.push(mkShot(nextShotNum(sc)));}
+  if(!su.shots.length){if(!su.items.length&&!su.notes)sc.setups=sc.setups.filter(x=>x!==su);else su.shots.push(phShot(sc,su));}
   try{linkOrphans(P);}catch(e){}
   V.setupId=to.id;V.shotId=sh.id;V.sel=null;fixView();changed();toast(`Shot ${sh.num} moved to ${to.name}`);}
 document.getElementById('panel').addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.mvsu){e.stopPropagation();moveShotTo(e.target.value);}},true);
@@ -2698,7 +2765,7 @@ function dollyFollow(){activeItems().forEach(c=>{if(c.t!=='camera'||!c.dolly)ret
 const IMG={};const IMGCOL=()=>(window.SPJ&&SPJ.id)?CFAccount.db().collection('projects/'+SPJ.id+'/img'):ACCT_UID?CFAccount.collection('shotplot-img'):DB.collection('data/users/'+UID+'/media/img');
 function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open('lplot',1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('img');}catch(e){}};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch(e){res(null);}});}
 async function imgPut(key,data){IMG[key]=data;let local=false;const d=await idbOpen();if(d){try{await new Promise((res,rej)=>{const t=d.transaction('img','readwrite');t.objectStore('img').put(data,key);t.oncomplete=res;t.onerror=rej;});local=true;}catch(e){}}
-  if(CLOUD()){try{await CWAIT(IMGCOL().doc(key).set({data}));return 'account';}catch(e){if(e&&e.code==='pending')return 'account';}}return local?'browser':'memory';}
+  if(CLOUD()){try{await CWAIT(IMGCOL().doc(key).set({data}));imgUp(key);return 'account';}catch(e){if(e&&e.code==='pending')return 'account';}}return local?'browser':'memory';}
 async function imgGet(key){if(!key)return null;if(IMG[key])return IMG[key];const d=await idbOpen();if(d){try{const v=await new Promise(res=>{const q=d.transaction('img').objectStore('img').get(key);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null);});if(v){IMG[key]=v;return v;}}catch(e){}}
   if(CLOUD()){try{const s=await IMGCOL().doc(key).get();const v=s&&(typeof s.data==='function'?s.data():s);if(v&&v.data){IMG[key]=v.data;return v.data;}}catch(e){}}return null;}
 async function imgWarm(){if(!P)return;const keys=new Set();P.scenes.forEach(sc=>sc.setups.forEach(su=>{if(su.plan&&su.plan.img)keys.add(su.plan.img);su.shots.forEach(sh=>{if(sh.frame)keys.add(sh.frame);});}));let got=false;for(const k of keys){if(!IMG[k]&&await imgGet(k))got=true;}if(got){renderCanvas();if(V.rightTab==='shot')renderPanel();}}
@@ -2791,7 +2858,7 @@ Object.assign(SENSORS,{
 
 /* ---- copy and paste ---- */
 let CLIP=[],clipN=0;
-function copySel(){const ids=selIds();if(!ids.length)return false;CLIP=ids.map(id=>findItem(id)).filter(Boolean).map(f=>clone(f.it));clipN=0;renderTools();toast(CLIP.length===1?'Copied. Paste with ⌘/Ctrl V or the Paste button.':`${CLIP.length} items copied`);return true;}
+function copySel(){const ids=selIds();if(!ids.length)return false;if(!mayTake())return true;CLIP=ids.map(id=>findItem(id)).filter(Boolean).map(f=>clone(f.it));clipN=0;renderTools();toast(CLIP.length===1?'Copied. Paste with ⌘/Ctrl V or the Paste button.':`${CLIP.length} items copied`);return true;}
 function pasteClip(){if(!CLIP.length)return;snap();clipN++;const copies=CLIP.map(c=>{const n=clone(c);copyOffset(n,clipN,CLIP);if(n.dolly)offDolly(n);if(n.rig)offRig(n);return n;});reId(copies);
   copies.forEach(n=>{if(n.owner&&!copies.some(c=>c.id===n.owner))n.owner='';const sc=n.scope||defaultScope(n);(sc==='shot'?shot().items:setup().items).push(n);});explodeWalls(setup().items);V.sel=copies[copies.length-1].id;V.multi=copies.length>1?copies.map(c=>c.id):[];changed();toast(copies.length===1?'Pasted':`${copies.length} items pasted`);}
 document.addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey)||e.altKey)return;const k=e.key.toLowerCase();if(k!=='c'&&k!=='v')return;const t=e.target;if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable))return;if(String(window.getSelection()||''))return;
@@ -2857,7 +2924,8 @@ $('#quick').addEventListener('change',e=>{if(!e.target.dataset||!e.target.datase
 const DIFF_STOPS={'Opal Frost':.25,'Hampshire Frost':.25,'251 (1/4 white diffusion)':.5,'250 (1/2 white diffusion)':.8,'216 (full white diffusion)':1.5,'1/4 grid cloth':.8,'1/2 grid cloth':1.5,'Full grid cloth':2.5,'1/4 silk':.6,'1/2 silk':1,'Full silk':1.6,'Bleached muslin':2,'Unbleached muslin':2.5,'Magic Cloth':1.8};
 const SCRIM_STOPS={'Half single scrim':.25,'Single scrim':.5,'Half double scrim':.5,'Double scrim':1,'Single net':.5,'Double net':1};
 function lightStops(it){let s=0;s+=DIFF_STOPS[it.diff]||0;s+=SCRIM_STOPS[it.scrim]||0;const nd=/\.(\d)/.exec(it.nd||'');if(nd)s+=(+nd[1])/3;if(it.path==='Bounced')s+=1.5;else if(it.path==='Through')s+=1;return s;}
-function effLevel(it){return Math.max(0,Math.min(1,(+it.intensity||0)/100))*Math.pow(2,-lightStops(it)/2);}
+const dimOf=it=>it.intensity===''||it.intensity==null?100:+it.intensity||0;// an empty Dimmer box is a light nobody has dimmed
+function effLevel(it){return Math.max(0,Math.min(1,dimOf(it)/100))*Math.pow(2,-lightStops(it)/2);}
 function softOf(it){let s=0;const i=DIFFS.indexOf(it.diff);if(i>0)s=Math.max(s,.2+.8*i/(DIFFS.length-1));if(/Softbox|Dome|Lantern/.test(it.modifier||''))s=Math.max(s,.6);if(it.path==='Bounced')s=Math.max(s,.85);else if(it.path==='Through')s=Math.max(s,.7);if(it.modifier==='Softbox + grid'||it.modifier==='Egg crate / grid')s*=.6;if(/Snoot|Barn doors|Black wrap|Spot/.test(it.modifier||'')&&i<=0)s=0;return s;}
 {const _eb2=effBeam;effBeam=function(it){let b=_eb2(it);const i=DIFFS.indexOf(it.diff);if(i>0&&b<170&&it.modifier!=='Egg crate / grid'&&it.modifier!=='Snoot')b=Math.min(170,b*(1+.9*i/(DIFFS.length-1)));if(it.modifier==='Black wrap')b*=.8;return b;};}
 {const _lr=lightRGB;lightRGB=function(it){let c=_lr(it);const g=it.green||'';const m=/(1\/8|1\/4|1\/2|Full) (Plus|Minus) Green/.exec(g);if(m){const k={'1/8':.15,'1/4':.3,'1/2':.6,'Full':1}[m[1]];c=m[2]==='Plus'?[c[0]*(1-.25*k),Math.min(255,c[1]*(1+.08*k)+25*k),c[2]*(1-.25*k)]:[Math.min(255,c[0]*(1+.05*k)+15*k),c[1]*(1-.28*k),Math.min(255,c[2]*(1+.05*k)+15*k)];c=c.map(Math.round);}return c;};}
@@ -3121,7 +3189,7 @@ function newSetupFrom(sc,src){const su=mkSetup(nextSetupName(sc));
 function moveShots(sc,ids,to){const moved=[];sc.setups.forEach(su=>{su.shots=su.shots.filter(s=>{if(ids.includes(s.id)&&su!==to){moved.push(s);return false;}return true;});});
   moved.sort((a,b)=>natCmp(a.num,b.num));to.shots.push(...moved);try{linkOrphans(P);}catch(e){}return moved.length;}
 // a setup must keep at least one shot: remove empty setups with nothing in them, give the rest a placeholder shot
-function tidySetups(sc){let note='';sc.setups=sc.setups.filter(su=>{if(su.shots.length)return true;const lights=su.items.some(i=>LIB[i.t]&&LIB[i.t].kind==='light');if(!lights&&!su.notes)return false;su.shots.push(mkShot(nextShotNum(sc)));note=`${su.name} had no shots left, so it got an empty shot to keep its lights.`;return true;});
+function tidySetups(sc){let note='';sc.setups=sc.setups.filter(su=>{if(su.shots.length)return true;const lights=su.items.some(i=>LIB[i.t]&&LIB[i.t].kind==='light');if(!lights&&!su.notes)return false;su.shots.push(phShot(sc,su));note=`${su.name} had no shots left, so it got an empty shot to keep its lights.`;return true;});
   if(!sc.setups.length){const su=mkSetup('Setup A');su.shots.push(mkShot(nextShotNum(sc)));sc.setups.push(su);}return note;}
 function openOrganize(scId){let sc=P.scenes.find(s=>s.id===scId)||scene();const sel=new Set();
   /* nothing goes in undo until something is changed */
@@ -3307,23 +3375,23 @@ function seqWord(map,list,v){const k=String(v||'').trim().toLowerCase();if(!k)re
     desc:first(/desc/),light:first(/^light$/),notes:first(/note/),day:first(/^scheduled on$/),build:first(/^build$/),keyLight:last(/^light$/),keyNote:last(/^note$/)};
   if(ix.keyLight===ix.light)ix.keyLight=-1;
   snap();let added=0,updated=0,setups=0;const blank=sh=>!sh.desc&&!sh.items.length&&!sh.notes&&!(sh.cover||[]).length&&!sh._imp;
-  const key={};const touched=new Map();
+  const key={};const touched=new Map(),scs=new Set();
   rows.slice(hi+1).forEach(r=>{const g=k=>ix[k]>=0?String(r[ix[k]]||'').trim():'';
     if(ix.keyLight>=0&&g('keyLight'))key[g('keyLight').toUpperCase()]={build:g('build'),note:ix.keyNote>=0&&ix.keyNote!==ix.notes?g('keyNote'):''};
     const scNum=g('scene').replace(/^sc(ene)?\.?\s*/i,'');const shotRaw=g('shot')||g('shotId');const desc=g('desc');
     if(!scNum||(!shotRaw&&!desc))return;
-    let sc=P.scenes.find(s=>String(s.num).toLowerCase()===scNum.toLowerCase());
+    let sc=sceneByNum(scNum,shotOf(scNum,g('shotId')||shotRaw),g('light')&&'Setup '+g('light'));
     if(!sc){sc=mkScene(scNum,P.scenes);P.scenes.push(sc);const sl=g('slug');const m=sl.match(/^\s*(INT\.?\s*\/\s*EXT\.?|EXT\.?\s*\/\s*INT\.?|INT\.?|EXT\.?)\s*(.*)$/i);
       if(m){sc.ie=/\//.test(m[1])?'INT./EXT.':/^INT/i.test(m[1])?'INT.':'EXT.';if(m[2])sc.loc=m[2].replace(/\s*[-–—]\s*(DAY|NIGHT).*$/i,'').trim().toUpperCase();}else if(sl)sc.loc=sl.toUpperCase();
       const dn=g('dn');if(dn)sc.tod=/^n/i.test(dn)?'NIGHT':/^d/i.test(dn)?'DAY':dn.toUpperCase();}
-    let su=sc.setups[0];const L=g('light').toUpperCase();
+    scs.add(sc);let su=sc.setups[0];const L=g('light').toUpperCase();
     if(L){const nm='Setup '+L;su=sc.setups.find(s=>s.name.toLowerCase()===nm.toLowerCase()||s.name.toLowerCase().startsWith(nm.toLowerCase()+' '));
       if(!su){const f=sc.setups[0];if(sc.setups.length===1&&!f.items.length&&f.shots.every(blank)&&f.name==='Setup A'&&!f._imp){su=f;su.name=nm;}else{su=mkSetup(nm);sc.setups.push(su);setups++;}}su._imp=1;touched.set(su,L);}
     let num=g('shotId')||shotRaw;if(/^[a-z]{1,2}$/i.test(num))num=scBase(sc)+num.toUpperCase();
     let sh=null;if(num)sc.setups.forEach(s=>s.shots.forEach(x=>{if(String(x.num).toLowerCase()===num.toLowerCase())sh=x;}));
     if(sh){updated++;if(L&&!su.shots.includes(sh)){sc.setups.forEach(s=>{s.shots=s.shots.filter(x=>x!==sh);});su.shots.push(sh);}}
     else{sh=su.shots.find(blank);if(sh){if(num)sh.num=num;}else{sh=mkShot(num||nextShotNum(sc));su.shots.push(sh);seedShot(su,sh);}added++;}
-    sh._imp=1;const extra=[];
+    sh._imp=1;delete sh.ph;const extra=[];
     const t=g('type');if(t){const [z,ok]=seqWord(SEQ_SIZE,SIZES,t);const a=SEQ_ANGLE[t.toLowerCase()];if(z)sh.size=z;if(a)sh.angle=a;if((!ok&&!a)||(!z&&!a))extra.push('Type: '+t);}
     const mv=g('mvmt');if(mv){const [z,ok]=seqWord(SEQ_MOVE,MOVES,mv);if(z)sh.move=z;if(!ok)extra.push('Move: '+mv);}
     const rg=g('rig');if(rg){const [z]=seqWord(SEQ_RIG,SUPPORTS,rg);const cams=sh.items.filter(i=>i.t==='camera');if(z&&cams.length)cams.forEach(c=>c.support=z);else extra.push('Rig: '+rg);}
@@ -3334,7 +3402,7 @@ function seqWord(map,list,v){const k=String(v||'').trim().toLowerCase();if(!k)re
   // Lighting Key: Build (New lighting / Turnaround) and its note
   touched.forEach((L,su)=>{const k=key[L];if(!k)return;if(/turn/i.test(k.build))su.build=su.build&&isTurn(su)?su.build:'turn';else if(/new/i.test(k.build))su.build='';if(k.note&&!su.notes)su.notes=k.note;});
   P.scenes.forEach(sc=>sc.setups.forEach(su=>{delete su._imp;su.shots.forEach(sh=>delete sh._imp);}));
-  P.scenes.forEach(sc=>{sc.setups=sc.setups.filter(su=>su.shots.length||su.items.length||su.notes);if(!sc.setups.length){const su=mkSetup('Setup A');su.shots.push(mkShot(nextShotNum(sc)));sc.setups.push(su);}});
+  scs.forEach(sc=>{sc.setups=sc.setups.filter(su=>su.shots.length||su.items.length||su.notes);if(!sc.setups.length){const su=mkSetup('Setup A');su.shots.push(mkShot(nextShotNum(sc)));sc.setups.push(su);}});
   normalize(P);fixView();changed();return {added,updated,setups,seq:true};};}
 /* ============================================================
    Example project banner
@@ -3632,7 +3700,7 @@ window.addEventListener('keydown',e=>{const tag=(e.target&&e.target.tagName)||''
       const sr=t.closest('.sRow[data-scene]');if(sr){const f=suOf(D.id);if(f&&f.sc.id===sr.dataset.scene)return null;return {el:sr,cls:'dInto',kind:'scene',id:sr.dataset.scene};}return null;}
     if(D.k==='scene'){const sr=t.closest('.sRow[data-scene]');if(sr&&sr.dataset.scene!==D.id){const r=sr.getBoundingClientRect();return {el:sr,cls:e.clientY<r.top+r.height/2?'dBefore':'dAfter',kind:'scene',id:sr.dataset.scene};}return null;}
     return null;}
-  tree.addEventListener('dragstart',e=>{const t=e.target;let k=null,id=null;
+  tree.addEventListener('dragstart',e=>{if(lookOnly()){e.preventDefault();e.stopPropagation();return;}const t=e.target;let k=null,id=null;
     const chip=t.closest&&t.closest('.shotChip[data-shot]'),row=t.closest&&t.closest('.suRow[data-setup]'),sr=t.closest&&t.closest('.sRow[data-scene]');
     if(chip){k='shot';id=chip.dataset.shot;}else if(row){k='setup';id=row.dataset.setup;}else if(sr){k='scene';id=sr.dataset.scene;}
     if(!k)return;e.stopPropagation();D={k,id};try{e.dataTransfer.setData('text/plain',k+':'+id);e.dataTransfer.effectAllowed='move';}catch(x){}
@@ -3658,7 +3726,7 @@ window.addEventListener('keydown',e=>{const tag=(e.target&&e.target.tagName)||''
 /* scene and shot numbers: taken once the box is left. A number already used is refused and the old one stays */
 {const _af=applyField;applyField=function(el,live){const o=el&&el.dataset&&el.dataset.o;if(!(el&&el.dataset&&el.dataset.k==='num'&&(o==='scene'||o==='shot')))return _af(el,live);if(live)return;const v=String(el.value).trim(),t=o==='scene'?scene():shot();const back=()=>{el.value=t.num;};if(!v||v===String(t.num)||o==='scene'&&planLinked())return back();
   if(o==='scene'){if(P.scenes.some(s=>s!==t&&String(s.num).trim().toLowerCase()===v.toLowerCase())){toast(`This plan already has a scene ${v}`);return back();}snap();setSceneNum(t,v);}
-  else{if(shotTaken(scene(),v,t)){sayTaken(scene(),v);return back();}snap();t.num=v;}
+  else{if(shotTaken(scene(),v,t)){sayTaken(scene(),v);return back();}snap();t.num=v;delete t.ph;}
   editKey=null;el.value=v;renderTree();renderCanvas();scheduleSave();setTimeout(()=>{if(UI.R&&!$('#panel').contains(document.activeElement))renderPanel();},0);};}
 /* early drafts: renumber every scene 1, 2, 3… in list order, shots follow */
 function renumberScenes(){if(planLinked())return;const num={};let n=0;const plan=P.scenes.map(sc=>{const b=scBase(sc);if(!(b.toLowerCase() in num))num[b.toLowerCase()]=String(++n);const pt=(String(sc.num).match(/\s+pt\s+\d+$/i)||[''])[0];return {sc,b,nb:num[b.toLowerCase()],old:String(sc.num),nw:num[b.toLowerCase()]+pt};});const changes=plan.filter(x=>x.old!==x.nw);
@@ -4777,7 +4845,7 @@ function shapeEdge(id,w){const f=findItem(id);if(!f||f.it.t!=='line'||f.it.kind!
 /* ---------- 3. My library: save a piece or a group, reuse it anywhere ---------- */
 const MYLIB_KEY='lp.mylib';
 function myLibLoad(){try{return JSON.parse(localStorage.getItem(MYLIB_KEY)||'[]');}catch(e){return [];}}
-function myLibSave(arr){try{localStorage.setItem(MYLIB_KEY,JSON.stringify(arr));if(ACCT_UID)CWAIT(CFAccount.collection('shotplot-lib').doc('mine').set({json:JSON.stringify(arr),updated:Date.now()})).catch(()=>{});return true;}catch(e){toast('Could not save to your library in this browser');return false;}}
+function myLibSave(arr){try{localStorage.setItem(MYLIB_KEY,JSON.stringify(arr));if(ACCT_UID)mylibSync();return true;}catch(e){toast('Could not save to your library in this browser');return false;}}
 function myLibRegister(){const arr=myLibLoad();Object.keys(LIB).filter(k=>/^my_/.test(k)).forEach(k=>delete LIB[k]);for(let i=LIBALL.length-1;i>=0;i--)if(/^my_/.test(LIBALL[i].key))LIBALL.splice(i,1);
   arr.forEach(e=>{try{KIT(e.key,e.name,1,1,()=>clone(e.items),'My library');LIB[e.key].mine=1;LIBALL.unshift({key:e.key,cat:'Set',group:'My library',name:e.name});}catch(err){}});}
 function saveSelToLibrary(){const ids=selIds();const its=ids.map(id=>(findItem(id)||{}).it).filter(Boolean);if(!its.length){toast('Select something first');return;}
@@ -5195,7 +5263,7 @@ function openMockFrames(){const all=!!V.mfAll;const scs=all?P.scenes:[scene()];c
   if(top)$('.mfGrid').scrollTop=top;
   $('#mfAll').onchange=e=>{V.mfAll=e.target.checked;openMockFrames();};
   $('#mfTod').onchange=e=>{mfLook(scs.map(s=>s.id),e.target.value);openMockFrames();const n=$('#mfTod');if(n)n.focus();calcInPlace();};
-  $('#mfPrint').onclick=()=>{const w=window.open('','_blank');if(!w){toast('Allow pop-ups to print the mock-up frames');return;}
+  $('#mfPrint').onclick=()=>{if(!mayTake())return;const w=window.open('','_blank');if(!w){toast('Allow pop-ups to print the mock-up frames');return;}
     w.document.write(`<!doctype html><html><head><title>${esc(P.title||'Shot Plot')} · Mock-up frames</title><style>body{font-family:Lato,Helvetica,sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:0 0 4px}.sub{font-size:11px;margin-bottom:14px}.g{display:grid;grid-template-columns:1fr 1fr;gap:14px}.c{break-inside:avoid;border:1px solid #bbb;border-radius:6px;overflow:hidden}.h{padding:5px 8px;font-size:12px;display:flex}.h span{margin-left:auto}.d{padding:5px 8px;font-size:11px;min-height:1em}@page{margin:12mm}</style></head><body><h1>${esc(P.title||'')} · Mock-up frames</h1><div class="sub">${esc(scs.map(s=>'Scene '+s.num+' '+(s.ie||'')+' '+(s.loc||'')+' – '+(s.tod||'')).join(' · '))} · built from the plot, planning mock-ups, not renders</div><div class="g">${fr.map(x=>`<div class="c"><div class="h"><b>${esc(x.sh.num)}</b>&nbsp;· ${frameHead(x)}<span>${esc(x.su.name||'')}</span></div>${x.svg}<div class="d">${esc(x.sh.desc||'')}${x.note?`<div style="color:#8a5a00;margin-top:2px">${esc(x.note)}</div>`:''}</div></div>`).join('')}</div><script>setTimeout(()=>print(),300)<\/script></body></html>`);w.document.close();};}
 {const m=$('#exportMenu');if(m&&!m.querySelector('[data-x="mockframes"]')){const ref=m.querySelector('[data-x="shotlist"]');ref.insertAdjacentHTML('afterend','<button data-x="mockframes">Mock-up frames…<small>What each camera sees, built from the plot; print or save as PDF</small></button>');}
   m.addEventListener('click',e=>{const b=e.target.closest('[data-x="mockframes"]');if(!b)return;e.stopPropagation();m.classList.remove('open');openMockFrames();},true);}
@@ -7792,7 +7860,9 @@ const BRANDFF=(()=>{let o='';for(const sh of document.styleSheets){try{for(const
    ============================================================ */
 const slug=s=>String(s||'plot').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'plot';
 function browserDownload(name,data){try{const blob=data instanceof Blob?data:new Blob([data],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},3000);return true;}catch(e){return false;}}
-async function saveFile(name,data){
+/* the one check every download, copy and print goes through: a team's Owner can set someone to view only */
+function mayTake(quiet){if(SPJ.id&&spDL()==='v'){if(!quiet)toast('The project’s owners have set you to view only, so exports are off.',6000);return false;}return true;}
+async function saveFile(name,data){if(!mayTake())return false;
   if(downloadsNS){try{await downloadsNS.save({filename:name,data});toast('Saved '+name);return true;}catch(e){if(e&&e.code==='declined'){return false;}if(e&&e.code==='rate_limited'){toast('A save prompt is already open');return false;}}}
   if(!(window.claude&&window.claude.use)&&browserDownload(name,data)){toast('Saved '+name);return true;}
   if(typeof data==='string'){showText(name+' (copy the contents below)',data);}else toast('Downloads aren’t available in this view. Open the page on claude.ai to export.');return false;
@@ -7882,7 +7952,7 @@ function svgToPng(svg,scale){scale=scale||1.5;return new Promise((res,rej)=>{con
 async function exportOne(sc,su,sh,X){const svg=buildSheet(sc,su,sh,X);const name=`${slug(P.title)}_sc${slug(sc.num)}_shot-${slug(sh.num)}`;
   if(X.format==='svg')return saveFile(name+'.svg',svg);
   let png;try{png=await svgToPng(svg,X.scale);}catch(e){toast('PNG render failed — try SVG');return false;}
-  for(let tries=0;tries<25;tries++){if(!downloadsNS)return saveFile(name+'.png',png);try{await downloadsNS.save({filename:name+'.png',data:png});return true;}catch(e){if(e&&e.code==='rate_limited'){await new Promise(r=>setTimeout(r,900));continue;}return false;}}return false;}
+  if(!mayTake())return false;for(let tries=0;tries<25;tries++){if(!downloadsNS)return saveFile(name+'.png',png);try{await downloadsNS.save({filename:name+'.png',data:png});return true;}catch(e){if(e&&e.code==='rate_limited'){await new Promise(r=>setTimeout(r,900));continue;}return false;}}return false;}
 // black tag on the bottom edge, cream wordmark, bottom-left of every printed page
 function cfBadge(Ht){const w=236,h=32,x=30,y=Ht-h;return `<path d="M${x} ${Ht} V${y+4} Q${x} ${y} ${x+4} ${y} H${x+w-4} Q${x+w} ${y} ${x+w} ${y+4} V${Ht} Z" fill="#16181b"/><text x="${x+w/2}" y="${y+21}" text-anchor="middle" font-family="'EB Garamond',Garamond,Georgia,serif" font-style="italic" font-size="16" fill="#f3e9d7">Clementine Films\u00a0\u00a0\u2022\u00a0\u00a0<tspan font-family="Lato,Helvetica,Arial,sans-serif" font-style="normal" font-weight="700" font-size="11.5" letter-spacing="1.6">SHOT PLOT</tspan></text>`;}
 // long titles shrink (and if needed trim) so they never run into the centre wordmark
@@ -7967,7 +8037,7 @@ async function buildPDF(imgs,title){const enc=new TextEncoder();const parts=[];l
   push(x+`trailer\n<< /Size ${info+1} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(parts,{type:'application/pdf'});}
 async function canvasJpeg(cv,q){const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',q));return {bytes:new Uint8Array(await b.arrayBuffer()),w:cv.width,h:cv.height};}
-async function saveOut(name,blob){for(let tries=0;tries<25;tries++){if(!downloadsNS)return saveFile(name,blob);try{await downloadsNS.save({filename:name,data:blob});return true;}catch(e){if(e&&e.code==='rate_limited'){await new Promise(r=>setTimeout(r,900));continue;}return false;}}return false;}
+async function saveOut(name,blob){if(!mayTake())return false;for(let tries=0;tries<25;tries++){if(!downloadsNS)return saveFile(name,blob);try{await downloadsNS.save({filename:name,data:blob});return true;}catch(e){if(e&&e.code==='rate_limited'){await new Promise(r=>setTimeout(r,900));continue;}return false;}}return false;}
 async function makeExportPDF(X,onPage){const plan=exportPlan(X);const {pages}=plan;const out=[];const sc=Math.min(2,Math.max(1,+X.scale||1.5));
   for(const p of pages){onPage&&onPage(p.no,pages.length);let svg,links=[];const pg=`Page ${p.no} of ${pages.length}`;
     if(p.kind==='contents')({svg,links}=contentsSVG(X,plan,p.part));
@@ -7985,9 +8055,10 @@ async function runExport(){const X=xo();
   const rows=exportRows(X);let n=0;for(const r of rows){if(await exportOne(r.sc,r.su,r.sh,X))n++;else{toast(n?`Stopped after ${n} sheet${n>1?'s':''}`:'Export cancelled');return;}}toast(`${n} sheet${n===1?'':'s'} exported`);}
 function pickList(X){const pk=new Set(X.pick||scene().setups.flatMap(su=>su.shots.map(s=>s.id)));
   return `<div class="pickList">${P.scenes.map(sc=>{const ids=sc.setups.flatMap(su=>su.shots.map(s=>s.id));return `<label class="chk pkSc"><input type="checkbox" data-pk="${ids.join(',')}" ${ids.length&&ids.every(i=>pk.has(i))?'checked':''}> <b>Scene ${esc(sc.num)}</b> <span class="pSub">${esc(sceneHeading(sc))}</span></label>`+sc.setups.map(su=>`<div class="pkSu">${esc(su.name)}</div><div class="pkShots">${su.shots.map(sh=>`<label class="chk"><input type="checkbox" data-pk="${sh.id}" ${pk.has(sh.id)?'checked':''}> ${esc(sh.num)}</label>`).join('')}</div>`).join('');}).join('')}</div>`;}
+/* the sheet's own parts: the Export window's tick boxes and its Quick setup buttons read the same lists */
+const INFO=[['header','Title bar (production, scene, shot #)'],['f_scene','Scene description'],['f_size','Shot size & angle'],['f_move','Movement'],['f_cam','Camera, lens & support'],['f_cast','Cast'],['f_desc','Shot description'],['f_blocking','Blocking notes'],['f_intent','Lighting intent'],['f_ltime','Estimated lighting time for the setup'],['f_notes','Shot notes'],['f_script','Script lines linked to the shot'],['lightKey','Light key (numbered fixture table)'],['camKey','Camera key (lens, stop, filters, focus, marks)'],['resetList','Reset list (what the crew changes from the shot before)'],['revInfo','Revision note'],['powerBlock','Power summary'],['legend','Legend']];
+const LAY=[['grid','Grid'],['beams','Light beams'],['dims','Wall sizes'],['ghost','Other shots’ cameras (faded)'],['blocking','Actors, marks & actor moves'],['grip','Grip'],['power','Power & cable runs'],['scaleBar','Scale bar'],['compass','North arrow & sun direction'],['focusDim','Camera-to-subject distance'],['markDist','Distances on tape marks'],['eyelines','Eyelines'],['revClouds','Revision clouds around changes']];
 function openExport(){
-  const INFO=[['header','Title bar (production, scene, shot #)'],['f_scene','Scene description'],['f_size','Shot size & angle'],['f_move','Movement'],['f_cam','Camera, lens & support'],['f_cast','Cast'],['f_desc','Shot description'],['f_blocking','Blocking notes'],['f_intent','Lighting intent'],['f_ltime','Estimated lighting time for the setup'],['f_notes','Shot notes'],['f_script','Script lines linked to the shot'],['lightKey','Light key (numbered fixture table)'],['camKey','Camera key (lens, stop, filters, focus, marks)'],['resetList','Reset list (what the crew changes from the shot before)'],['revInfo','Revision note'],['powerBlock','Power summary'],['legend','Legend']];
-  const LAY=[['grid','Grid'],['beams','Light beams'],['dims','Wall sizes'],['ghost','Other shots’ cameras (faded)'],['blocking','Actors, marks & actor moves'],['grip','Grip'],['power','Power & cable runs'],['scaleBar','Scale bar'],['compass','North arrow & sun direction'],['focusDim','Camera-to-subject distance'],['markDist','Distances on tape marks'],['eyelines','Eyelines'],['revClouds','Revision clouds around changes']];
   const draw=()=>{const X=xo();const chk=([k,l],cls)=>`<label class="chk ${cls||''}"><input type="checkbox" data-xk="${k}" ${X[k]?'checked':''}> ${l}</label>`;const seg=(k,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button data-xs="${k}" data-v="${v}" class="${String(X[k])===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
     openModal(`<h3>Export shot sheets</h3><div class="xGrid"><div class="xOpts ${X.layout==='diagram'?'dis':''}"><div class="xSec">Quick setup</div><div class="xPre"><button class="btn sm" data-xpre="full">Full sheet</button><button class="btn sm" data-xpre="keys">Plan + keys</button><button class="btn sm" data-xpre="plan">Plan only</button></div><div class="xSec">Before you print</div>${hubTopHTML()}
       <div class="xSec">What to export</div>${seg('scope',[['shot','This shot'],['setup','This setup'],['scene','This scene'],...((P.days||[]).length?[['day','Shooting day']]:[]),['project','Whole project'],['pick','Choose…']])}
@@ -8019,11 +8090,31 @@ $('#exportMenu').addEventListener('click',e=>{const b=e.target.closest('[data-x]
   else if(x==='sdimport')openSDImport();
   else if(x==='shotcsv')saveFile(`shot-list-${slug(P.title)}.csv`,shotRowsCSV());
   else if(x==='gearcsv')saveFile(`gear-${slug(P.title)}.csv`,gearCSV('project'));
-  else if(x==='json')saveFile(`${slug(P.title)}.lightplot.json`,JSON.stringify(P,null,1));
+  else if(x==='json')saveBackup();
   else if(x==='import')$('#fileIn').click();
   else if(x==='projects')$('#bProjects').click();
   else if(x==='help')$('#bHelp').click();});
-$('#fileIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const txt=await f.text();const p=JSON.parse(txt);if(!p.scenes)throw 0;if(dirty)await doSave();P=normalize(p);P.title=(P.title||'Imported')+'';projId='p'+rid();V.sceneId=V.setupId=V.shotId=null;V.sel=null;V.multi=[];fixView();undoStack=[];redoStack=[];changed();setTimeout(fit,30);toast('Imported as a new project');}catch(err){toast('That file is not a shot plot project');}e.target.value='';});
+$('#fileIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(f)importBackup(await f.text().catch(()=>''));});
+/* ---- backups: one file with the plan, its floor plans and its storyboard frames.
+   file.backup = {v, key: the plan's own key, by: its account, at, img: {key: picture}} (taken off again on the way in) ---- */
+async function saveBackup(){if(!mayTake())return false;const p=JSON.parse(JSON.stringify(P)),key=SPJ.id||SHARE_ID?'':projId,name=`${slug(P.title)}.lightplot.json`;const img={};let miss=0;for(const k of imgKeysOf(p)){const v=await imgGet(k);if(v)img[k]=v;else miss++;}
+  p.backup={v:2,key,by:key&&ACCT_UID||'',at:Date.now(),img};const ok=await saveFile(name,JSON.stringify(p,null,1));if(ok&&miss)toast(`${miss} image${miss===1?'':'s'} couldn’t be loaded, so ${miss===1?'it isn’t':'they aren’t'} in the backup.`,6000);return ok;}
+const IMG_OK=/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+// a plan with a new key has no production and no share links yet
+function gvStrip(p){(p.scenes||[]).forEach(sc=>(sc.setups||[]).forEach(su=>{delete su.grove;(su.shots||[]).forEach(sh=>{delete sh.grove;delete sh.gv;});}));delete p.gvSeen;return p;}
+async function importBackup(txt){let p;try{p=JSON.parse(txt);if(!p||!Array.isArray(p.scenes))throw 0;}catch(err){toast('That file is not a shot plot project');return;}
+  const bk=p.backup||{};delete p.backup;const img=Object.entries(bk.img||{}).filter(([k,v])=>/^[\w-]+$/.test(k)&&typeof v==='string'&&IMG_OK.test(v));
+  clearTimeout(saveTimer);if(dirty)await doSave();const list=await listProjects(),cur=bk.key?list.find(x=>x.id===bk.key):null;
+  const go=async over=>{closeModal();if(SPJ.id)spClose(true);
+    if(over&&cur){if(projId!==bk.key)loadProject(bk.key,cur.json);snap();LOADN++;P=normalize(p);V.sel=null;V.multi=[];}
+    else{const left=demoLeft();LOADN++;P=normalize(over?p:gvStrip(p));P.title=P.title||'Imported';projId=over?bk.key:'p'+rid();DEMO_ID=null;V.sel=null;V.multi=[];undoStack=[];redoStack=[];if(left)dropDemo(left);}
+    V.sceneId=V.setupId=V.shotId=null;fixView();for(const [k,v] of img)IMG[k]=v;changed();setTimeout(fit,30);gvOpened();
+    await Promise.all(img.map(([k,v])=>imgPut(k,v)));renderCanvas();if(UI.R)renderPanel();toast(over?'Restored':'Imported as a new project');};
+  if(!bk.key||!cur&&!(bk.by&&bk.by===ACCT_UID))return go(false);
+  const when=t=>t?new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true}):'';
+  openModal(`<h3>Restore ${esc(p.title||'This Backup')}</h3><div class="kv"><span>Backup</span><span>${esc(when(bk.at))}</span></div>${cur?`<div class="kv"><span>${esc(cur.title||'Untitled')} Now</span><span>${esc(when(cur.updated))}</span></div>`:''}
+    <div class="mFoot rsFoot"><button class="btn" data-close>Cancel</button><button class="btn" id="rsCopy">Open As A Copy</button><button class="btn pri" id="rsOver">${cur?'Replace This Plan':'Restore This Plan'}</button></div>`);
+  $('#rsCopy').onclick=()=>go(false);$('#rsOver').onclick=()=>go(true);$('#rsOver').focus();}
 
 /* ============================================================
    Print hub: everything about the printed page lives in the Export window.
@@ -8048,7 +8139,7 @@ function lightKeyRows(items,nums,X,su,sh,C,T){const all=activeItems(su,sh);
     const nm=(l.label?l.label+' · ':'')+L.name.replace(/ \(.*\)/,'');const head=`${l.role?l.role+' — ':''}${nm}${on?'':' (off)'}`;
     const l1=[],lines=[];
     if(lkOn(X,'color'))l1.push(colorText(l));
-    if(lkOn(X,'dim'))l1.push(l.intensity!=null&&+l.intensity<100?'dimmed to '+l.intensity+'%':'full output');
+    if(lkOn(X,'dim')&&l.intensity!=='')l1.push(l.intensity!=null&&+l.intensity<100?'dimmed to '+l.intensity+'%':'full output');
     if(lkOn(X,'power'))l1.push([l.watts?fmtW(+l.watts):'',l.circuit?'circuit '+l.circuit:'',l.power&&!/wall|house/i.test(l.power)?l.power:''].filter(Boolean).join(', '));
     if(l1.filter(Boolean).length)lines.push(l1.filter(Boolean).join(' · '));
     if(lkOn(X,'mod')){const m=[l.modifier&&l.modifier!=='None'?l.modifier:'',l.diff&&l.diff!=='None'?l.diff+(l.diffAt&&l.diffAt!==DIFFAT[0]?' ('+l.diffAt.toLowerCase()+')':''):'',...(typeof lightBits==='function'?lightBits(l):[])].filter(Boolean);if(m.length)lines.push(m.join(', '));}
@@ -8199,13 +8290,14 @@ const SHARE_ID=(new URLSearchParams(location.search)).get('share');
 const shareUrl=id=>location.origin+location.pathname+'?share='+id;
 const newShareId=()=>{const a=new Uint8Array(15);crypto.getRandomValues(a);return [...a].map(b=>b.toString(36).padStart(2,'0')).join('').slice(0,24);};
 function planSnapshot(){const json=JSON.stringify(P);const imgs={};Object.keys(IMG).forEach(k=>{if(json.includes(k))imgs[k]=IMG[k];});return JSON.stringify({v:1,p:P,img:imgs});}
-async function openSharePlan(){if(!(ACCT_FB&&window.CFAccount&&CFAccount.user())){openModal(`<h3>Share this plan</h3><div class="pSub">Share links live in your Clementine Films account, so sign in first. Your plan stays private until you make a link.</div><div class="mFoot"><button class="btn" data-close>Close</button><button class="btn pri" id="shSign">Sign in</button></div>`);$('#shSign').onclick=()=>{closeModal();showWelcome();};return;}
+const mayShare=()=>!SPJ.id||spIsOwner();
+async function openSharePlan(){if(!mayShare()){toast('Only an Owner can share this plan.');return;}if(!(ACCT_FB&&window.CFAccount&&CFAccount.user())){openModal(`<h3>Share this plan</h3><div class="pSub">Share links live in your Clementine Films account, so sign in first. Your plan stays private until you make a link.</div><div class="mFoot"><button class="btn" data-close>Close</button><button class="btn pri" id="shSign">Sign in</button></div>`);$('#shSign').onclick=()=>{closeModal();showWelcome();};return;}
   let list=null;const fmtD=ms=>ms?new Date(ms).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
   const draw=()=>{openModal(`<h3>Share this plan</h3><div class="pSub">A private, read-only link to <b>${esc(P.title||'this project')}</b>: every scene, setup and shot, with plan images. Anyone with the link can look through it and print or download from Print &amp; Export, no account needed, until you turn it off.</div>
     <div class="f" style="display:flex;gap:10px"><div style="flex:2"><label for="shFor">Who it’s for (optional)</label><input class="in" id="shFor" placeholder="Name, shown at the top of their view"></div><div style="flex:1"><label for="shExp">Expires (optional)</label><input class="in" type="date" id="shExp"></div></div>
     <button class="btn pri" id="shGo">Create link</button>
     <div class="f" style="margin-top:14px"><label>Your links for this project</label><div id="shList">${list===null?'<div class="pSub">Loading…</div>':list.length?list.map(x=>{const off=x.off||(x.expiresMs&&x.expiresMs<Date.now());return `<div class="shRow"><div class="shWho"><b>${esc(x.for||'Anyone with the link')}</b><span class="pSub" style="margin:0">updated ${fmtD(x.updated)}${x.expiresMs?' · expires '+fmtD(x.expiresMs):''}</span>${off?'<span class="shOff">Off</span>':''}</div>
-        <div class="shBtns">${off?`<button class="btn sm" data-shon="${x.id}">Turn on</button>`:`<button class="btn sm" data-shcp="${x.id}">Copy link</button><button class="btn sm" data-shup="${x.id}" title="Replace with the plan as it is now">Update</button><button class="btn sm" data-shoff="${x.id}">Turn off</button>`}<button class="btn sm" data-shdel="${x.id}" aria-label="Delete link">×</button></div></div>`;}).join(''):'<div class="pSub">No links yet.</div>'}</div></div>
+        <div class="shBtns">${off?`${x.expiresMs&&x.expiresMs<Date.now()?`<label class="shNew">New Expiry Date <input class="in" type="date" data-shnew="${x.id}" min="${SPDAY()}"></label>`:''}<button class="btn sm" data-shon="${x.id}">Turn on</button>`:`<button class="btn sm" data-shcp="${x.id}">Copy link</button><button class="btn sm" data-shup="${x.id}" title="Replace with the plan as it is now">Update</button><button class="btn sm" data-shoff="${x.id}">Turn off</button>`}<button class="btn sm" data-shdel="${x.id}" aria-label="Delete link">×</button></div></div>`;}).join(''):'<div class="pSub">No links yet.</div>'}</div></div>
     <div class="mFoot"><button class="btn" data-close>Done</button></div>`);
     $('#modalBox').onclick=async e=>{const t=e.target.closest('button');if(!t)return;
       const copy=async id=>{try{await navigator.clipboard.writeText(shareUrl(id));toast('Link copied');}catch(err){prompt('Copy this link',shareUrl(id));}};
@@ -8217,16 +8309,16 @@ async function openSharePlan(){if(!(ACCT_FB&&window.CFAccount&&CFAccount.user())
         if(t.dataset.shcp)return copy(id);
         if(t.dataset.shup){t.textContent='Updating…';await CFAccount.shareSave(id,{title:P.title||'Untitled'},planSnapshot());toast('Link now shows the plan as it is');}
         if(t.dataset.shoff){await CFAccount.shareSet(id,{off:true});toast('Link turned off');}
-        if(t.dataset.shon){await CFAccount.shareSet(id,{off:false,expiresMs:0});toast('Link turned on');}
+        if(t.dataset.shon){const x=(list||[]).find(y=>y.id===id)||{};const patch={off:false};if(x.expiresMs&&x.expiresMs<Date.now()){const f=$(`[data-shnew="${id}"]`),ms=f&&f.value?new Date(f.value+'T23:59:59').getTime():0;if(!(ms>Date.now())){if(f){f.focus();try{f.showPicker();}catch(_){}}return;}patch.expiresMs=ms;}await CFAccount.shareSet(id,patch);toast('Link turned on');}
         if(t.dataset.shdel){if(!confirm('Delete this link? Anyone who has it won’t be able to open it.'))return;await CFAccount.shareDelete(id);}
         load();
-      }catch(err){console.error(err);toast(/permission/i.test(String(err&&(err.code||err.message)))?'Sharing isn’t set up in Firebase yet. The share rules need publishing.':'Couldn’t reach your account. Check your connection.',6000);draw();}};};
+      }catch(err){console.error(err);toast(/permission/i.test(String(err&&(err.code||err.message)))?'You can’t change that link.':'Couldn’t reach your account. Check your connection.',6000);draw();}};};
   const load=async()=>{try{list=(await CFAccount.shareList('shotplot')).filter(x=>x.project===projId);}catch(e){list=[];}if($('#shList'))draw();};
   draw();load();}
 document.addEventListener('click',e=>{if(e.target.closest('#mShare'))openSharePlan();});
 /* the recipient's view */
 async function bootShare(){document.body.classList.add('shareView');
-  const top=$('#top');[...top.children].forEach(c=>{if(!['bLeft','bRight','bShotList','bExport','bTheme'].includes(c.id))c.style.display='none';});
+  const top=$('#top');[...top.children].forEach(c=>{if(!['bLeft','bRight','bExport','bTheme'].includes(c.id))c.style.display='none';});
   const bar=document.createElement('div');bar.id='shareBar';bar.innerHTML='<div class="shBrand">Clementine Films · Shot Plot</div><div class="shMid">Opening the plan…</div>';top.prepend(bar);
   scheduleSave=function(){};doSave=async function(){};showWelcome=function(){};
   let r=null,err='';try{r=await CFAccount.shareGet(SHARE_ID);}catch(e){err=String(e&&(e.code||e.message)||'');}
@@ -8283,7 +8375,10 @@ function spApplyLink(){if(!SPJ.link||!SPCAN.edit)return null;const before=spIds(
 
 /* ---- saving ---- */
 async function spPush(){if(!SPJ.id||SPJ.loading)return true;if(SPJ.pushing){SPJ.again=true;return true;}SPJ.pushing=true;
-  try{if(SPCAN.edit)await spProposals();const want=spFlat(P);const ops=[];let blocked=false;
+  try{if(SPCAN.edit)await spProposals();
+    // the title is the team's: it is kept on the team's record
+    if(spIsOwner()&&P.title&&P.title!==SPJ.doc.title){const was=SPJ.doc.title;SPJ.doc.title=P.title;try{await CWAIT(spDB().doc(spP()).update({title:P.title,updated:Date.now()}));}catch(e){if(!(e&&e.code==='pending')){SPJ.doc.title=was;throw e;}}}
+    const want=spFlat(P);const ops=[];let blocked=false;
     for(const [p,o] of want){const j=JSON.stringify(o);if(SPJ.last.get(p)===j)continue;if(SPCAN.edit)ops.push(['set',p,j]);else blocked=true;}
     for(const p of [...SPJ.last.keys()])if(!want.has(p)){if(SPCAN.edit)ops.push(['del',p]);else blocked=true;}
     try{spActNote(ops);}catch(e){console.error(e);}const stamp={by:ACCT_UID,byN:spName(),at:Date.now()};
@@ -8292,7 +8387,7 @@ async function spPush(){if(!SPJ.id||SPJ.loading)return true;if(SPJ.pushing){SPJ.
     if(blocked){if(Date.now()-(SPJ.warned||0)>8000){SPJ.warned=Date.now();toast(SPCAN.comment?'You can comment on this plan, but not change it.':'You can look at this plan but not change it.');}spRebuild();}
     return true;}
   finally{SPJ.pushing=false;if(SPJ.again){SPJ.again=false;setTimeout(()=>spPush().catch(()=>{}),60);}}}
-function spRebuild(){const keep={sc:V.sceneId,su:V.setupId,sh:V.shotId};P=normalize(spBuild(SPJ.docs));V.sceneId=keep.sc;V.setupId=keep.su;V.shotId=keep.sh;fixView();changed(true,true);}
+function spRebuild(){const keep={sc:V.sceneId,su:V.setupId,sh:V.shotId};P=normalize(spBuild(SPJ.docs));P.title=SPJ.doc.title||P.title;V.sceneId=keep.sc;V.setupId=keep.su;V.shotId=keep.sh;fixView();changed(true,true);}
 function spQueue(){clearTimeout(SPJ.qt);SPJ.qt=setTimeout(spApply,150);}
 // other people's changes: keep your own unsaved ones unless they touched the same record
 function spApply(){if(!SPJ.id||SPJ.loading)return;const keys=new Set([...SPJ.docs.keys(),...SPJ.last.keys()]);const ch=[];
@@ -8301,12 +8396,12 @@ function spApply(){if(!SPJ.id||SPJ.loading)return;const keys=new Set([...SPJ.doc
   for(const [p,o] of want){const j=JSON.stringify(o);if(j!==(SPJ.last.has(p)?SPJ.last.get(p):null)){if(!ch.includes(p))M.set(p,o);else if(JSON.stringify(SPJ.docs.get(p))!==j)clash=true;}}
   for(const p of SPJ.last.keys())if(!want.has(p)&&!ch.includes(p))M.delete(p);
   ch.forEach(p=>{if(SPJ.docs.has(p))SPJ.last.set(p,JSON.stringify(SPJ.docs.get(p)));else SPJ.last.delete(p);});
-  const keep={sc:V.sceneId,su:V.setupId,sh:V.shotId,sel:V.sel};P=normalize(spBuild(M));V.sceneId=keep.sc;V.setupId=keep.su;V.shotId=keep.sh;fixView();V.sel=keep.sel&&findItem(keep.sel)?keep.sel:null;
-  undoStack=[];redoStack=[];changed(true,true);if(clash)toast('Someone changed the same thing at the same moment, so their version is showing.');}
+  const keep={sc:V.sceneId,su:V.setupId,sh:V.shotId,sel:V.sel};const tl=P.title;P=normalize(spBuild(M));P.title=tl;V.sceneId=keep.sc;V.setupId=keep.su;V.shotId=keep.sh;fixView();V.sel=keep.sel&&findItem(keep.sel)?keep.sel:null;
+  undoStack=[];redoStack=[];changed(true,true);gvUnmark();if((GV.all||[]).length)gvSoon(6000+Math.random()*4000);if(clash)toast('Someone changed the same thing at the same moment, so their version is showing.');}
 function spWatch(ref,fn){const off=ref.onSnapshot(fn,()=>{});SPJ.unsub.push(off);return off;}
 
 /* ---- opening and closing ---- */
-function spClose(quiet){SPJ.unsub.forEach(f=>{try{f();}catch(e){}});SPJ.unsub=[];SPJ.id=null;SPJ.actReady=false;SPJ.fromLink=false;SPJ.doc=null;SPJ.docs=new Map();SPJ.last=new Map();SPJ.link=null;SPJ.linkJ='';SPJ.linkTH='';SPJ.texts=null;SPJ.pc=[];SPJ.props=[];SPJ.chg=null;lsSet('lplot.lastpj',null);document.body.classList.remove('spOn','spRo','spRc');spChrome();}
+function spClose(quiet){SPJ.unsub.forEach(f=>{try{f();}catch(e){}});SPJ.unsub=[];SPJ.id=null;SPJ.actReady=false;SPJ.fromLink=false;SPJ.doc=null;SPJ.docs=new Map();SPJ.last=new Map();SPJ.link=null;SPJ.linkJ='';SPJ.linkTH='';SPJ.texts=null;SPJ.pc=[];SPJ.props=[];SPJ.chg=null;lsSet('lplot.lastpj',null);document.body.classList.remove('spOn','spRo','spRc','spNoOut');spChrome();}
 async function spOpen(pid){if(!ACCT_UID){toast('Sign in to open team projects');return false;}if(dirty&&!SPJ.id){await doSave();}spClose(true);
   setStat('busy','Opening the project…');SPJ.loading=true;SPJ.id=pid;
   try{SPJ.doc=await spGet('projects/'+pid);if(!SPJ.doc||!(SPJ.doc.memberIds||[]).includes(ACCT_UID)||spRole()==='n')throw {code:'no-access'};
@@ -8322,18 +8417,18 @@ async function spOpen(pid){if(!ACCT_UID){toast('Sign in to open team projects');
     if(r&&r.chg&&r.chg.length)spNotice(r);return true;}
   catch(e){console.error(e);SPJ.loading=false;SPJ.id=null;toast(e&&(e.code==='no-access'||e.code==='permission-denied')?'You don’t have access to Shot Plot on that project.':'The project could not be opened. Check your connection.',6000);return false;}}
 function spListen(){const db=spDB();
-  spWatch(db.doc(spP()),s=>{if(!s.exists)return;const d=s.data();const was=JSON.stringify((SPJ.doc&&SPJ.doc.members||{})[ACCT_UID]);SPJ.doc=d;if(!(d.memberIds||[]).includes(ACCT_UID)||spRole()==='n'){toast('You no longer have access to this project.');spClose();newProject(true);return;}
-    if(JSON.stringify(d.members[ACCT_UID])!==was||d.cur!==SPJ.did){spOpen(SPJ.id);return;}spChrome();});
+  spWatch(db.doc(spP()),s=>{if(!s.exists)return;const d=s.data();const was=JSON.stringify((SPJ.doc&&SPJ.doc.members||{})[ACCT_UID]);const tw=SPJ.doc&&SPJ.doc.title;SPJ.doc=d;if(d.title&&d.title!==tw)P.title=d.title;if(!(d.memberIds||[]).includes(ACCT_UID)||spRole()==='n'){toast('You no longer have access to this project.');spClose();openLocal();return;}
+    if(JSON.stringify(d.members[ACCT_UID])!==was||d.cur!==SPJ.did){spOpen(SPJ.id);return;}if(d.title!==tw)renderTree();spChrome();});
   spWatch(db.collection(spP()+'/plot'),q=>{const seen=new Set();let ch=false;q.docs.forEach(d=>{const p=spP()+'/plot/'+d.id;seen.add(p);const raw=d.data();if(raw&&raw.at)SPJ.meta.set(p,{by:raw.by,at:raw.at});const v=spDec(raw);if(JSON.stringify(SPJ.docs.get(p))!==JSON.stringify(v)){SPJ.docs.set(p,v);ch=true;}});for(const p of [...SPJ.docs.keys()])if(!seen.has(p)){SPJ.docs.delete(p);ch=true;}if(ch)spQueue();});
   spWatch(db.collection(`${spP()}/drafts/${SPJ.did}/lk`),q=>{const m=new Map();q.docs.forEach(d=>m.set(d.id,d.data()));const x=spLinkFrom(m);if(!x||x.wait)return;if(x.j===SPJ.linkJ&&x.th===(SPJ.linkTH||''))return;spUseLink(x);if(!SPCAN.edit)return;SPJ.fromLink=true;if(SPJ.qt){clearTimeout(SPJ.qt);SPJ.qt=null;spApply();}snap();const r=spApplyLink();changed(true);if(r&&r.chg&&r.chg.length)spNotice(r);});
   spWatch(db.collection(spP()+'/pc'),q=>{SPJ.pc=q.docs.map(d=>Object.assign({id:d.id},d.data(),spDec({j:d.data().j}))).filter(c=>c.su);renderTree();if(V.rightTab==='comments')renderPanel();spPins();});
   spWatch(db.collection(spP()+'/props'),q=>{SPJ.props=q.docs.map(d=>Object.assign({id:d.id},d.data(),{d:spDec({j:d.data().j})}));spSettle();});}
 function spNotice(r){SPJ.chg=r;spChrome();}
-function spChrome(){document.body.classList.toggle('spOn',!!SPJ.id);document.body.classList.toggle('spRo',!!SPJ.id&&!SPCAN.edit);
+function spChrome(){document.body.classList.toggle('spOn',!!SPJ.id);document.body.classList.toggle('spRo',!!SPJ.id&&!SPCAN.edit);document.body.classList.toggle('spNoOut',!mayTake(true));
   let b=$('#spChg');if(!b){$('#saveStat').insertAdjacentHTML('afterend','<button class="btn sm" id="spChg" hidden></button><span id="spTeam" hidden></span>');b=$('#spChg');b.onclick=()=>{if(SPJ.chg)openSDChanges(SPJ.chg);SPJ.chg=null;spChrome();};}
   const open=SPJ.chg&&SPJ.chg.chg.filter(c=>!c.done).length;b.hidden=!open;if(open)b.textContent=`Script Desk changes · ${open}`;
   const t=$('#spTeam');t.hidden=!SPJ.id;if(SPJ.id){const r=spRole();t.textContent='Team project'+(r==='o'?'':' · '+({e:'Editor',c:'Commenter',v:'Viewer'}[r]||''));}
-  if(SPJ.id&&$('#projTitle'))$('#projTitle').textContent=SPJ.doc.title||P.title;}
+  {const t=$('#projTitle');if(t&&P){if(document.activeElement!==t)t.value=P.title;t.readOnly=!!(SPJ.id&&!spIsOwner());}}}
 {const _d=doSave;doSave=async function(){if(!SPJ.id)return _d.apply(this,arguments);if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(doSave,800);return;}saving=true;dirty=false;
   try{setStat('busy','Saving to the project…');await spPush();setStat('ok','Saved to the project');}catch(e){if(e&&e.code==='pending')setStat('busy','Saved on this device · syncs to the project when you’re online');else{console.error(e);setStat('warn','Not saved to the project. Check your connection.');dirty=true;}}
   finally{saving=false;if(dirty){clearTimeout(saveTimer);saveTimer=setTimeout(doSave,800);}}};}
@@ -8354,7 +8449,7 @@ async function spPropose(kind,sc,sh,extra){const id='q'+rid();const d=Object.ass
   await CWAIT(spDB().doc(spP()+'/props/'+id).set({by:ACCT_UID,byN:spName(),at:Date.now(),status:'open',j:JSON.stringify(d)}));sh.prop={kind,id,to:sh.num};}
 async function spProposals(){if(!SPJ.link)return;for(const sc of P.scenes)for(const su of sc.setups)for(const sh of su.shots){
   try{if(sh.sdId&&sh.sdLabel!=null&&sh.num!==sh.sdLabel&&!(sh.prop&&sh.prop.kind==='rename'&&sh.prop.to===sh.num)&&!(sh.prop&&sh.prop.kind==='add')){if(SPCAN.both){if(await spDirect('rename',sc,sh))delete sh.prop;}else await spPropose('rename',sc,sh);}
-    else if(sh.propNew&&!sh.sdId){delete sh.propNew;if(SPCAN.both){const ls=spLinkScene(sc.num);if(ls&&ls.i!=null){sh.sdId='u'+sh.id;sh.sdLabel=sh.num;sh.sd=1;(SPJ.later=SPJ.later||[]).push([sc,sh]);}}else{sh.sdId='u'+sh.id;await spPropose('add',sc,sh);sh.sdLabel=sh.num;}}}
+    else if(sh.propNew&&!sh.sdId&&!isPh(sh)){delete sh.propNew;if(SPCAN.both){const ls=spLinkScene(sc.num);if(ls&&ls.i!=null){sh.sdId='u'+sh.id;sh.sdLabel=sh.num;sh.sd=1;(SPJ.later=SPJ.later||[]).push([sc,sh]);}}else{sh.sdId='u'+sh.id;await spPropose('add',sc,sh);sh.sdLabel=sh.num;}}}
   catch(e){console.error(e);}}}
 // what Script Desk decided
 function spSettle(){let ch=false;for(const sc of P.scenes)for(const su of sc.setups)for(const sh of su.shots){if(!sh.prop)continue;const q=SPJ.props.find(x=>x.id===sh.prop.id);if(!q||q.status==='open')continue;
@@ -8430,7 +8525,7 @@ function spJoinPair(pl){let plan;try{plan=normalize(JSON.parse(pl.json));}catch(
        ts.setups=ts.setups.filter(u=>u.shots.length);});
      P.scenes.forEach(s=>{s.setups=s.setups.filter(u=>u.shots.length);});normalize(P);closeModal();changed();toast(`“${pl.title}” is in the project. Your original plan is unchanged.`,6000);};};
   draw();}
-setTimeout(()=>{const lp=lsGet('lplot.lastpj');if(lp&&!SPJ.id)CFAccount.onChange(u=>{if(u&&!SPJ.id&&lsGet('lplot.lastpj')===lp){setTimeout(()=>spOpen(lp),400);}});},0);
+setTimeout(()=>{const lp=lsGet('lplot.lastpj');if(lp&&!SPJ.id&&!GVQ.get('grove'))CFAccount.onChange(u=>{if(u&&!SPJ.id&&lsGet('lplot.lastpj')===lp){setTimeout(()=>spOpen(lp),400);}});},0);
 
 /* ---- Stage 5: setups someone else changed, who changed what, a copy of the plan each day ---- */
 const SPDAY=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -8484,7 +8579,7 @@ async function spWm(cv,p,X){const c=spWmCfg();const g=cv.getContext('2d');const 
     g.save();g.setTransform(1,0,0,1,0,0);g.fillStyle='#ffffff';g.font=`700 ${Math.round(H*.0125)}px Lato, Helvetica, Arial, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(t,W/2,H*.022);g.restore();}}
 // teammates who can't edit always get the contents cover, with their name on it
 {const _xo=xo;xo=function(){const X=_xo.apply(this,arguments);if(SPJ.id&&!SPCAN.edit)X.contents=true;return X;};}
-{const _re=runExport;runExport=async function(){if(SPJ.id&&spDL()==='v'){toast('The project’s owners have set you to view only, so exports are off.',6000);return;}
+{const _re=runExport;runExport=async function(){if(!mayTake())return;
   const X=xo();if(X.format==='pdf'&&spWmCfg().seal!=='off'){try{const c=spWmCfg(),bw=c.bw?'_bw':'';await spWmImg(c.seal==='pages'?`wm_closed${bw}_r14.png`:c.seal==='open'?`wm_open${bw}.png`:`wm_closed${bw}_r11.png`);}catch(e){}}return _re.apply(this,arguments);};}
 // the Watermark box at the top of Export shot sheets
 function spWmBox(){const c=spWmCfg(),lock=SPJ.id&&!SPCAN.edit;return `<div class="wmBox"><b>Watermark on PDFs</b>
@@ -8522,19 +8617,36 @@ function spFileName(name){if(/_\d{4}-\d{2}-\d{2}/.test(name))return name;const T
    Light ID or a shot, and a redraw waits there as Accept · Deny · Ignore · Review Shot Plot.
    Written into each production whose settings link this plan, and only where the person saving
    may edit that production's Shot List Sequencer:
-     rec  sp~<key>          {id, title, up, by, scenes:[{id, num, head, setups:[{id, name, h, shots:[num], g, lt:[lights], sx:[shots], tn}]}]}
+     rec  sp~<key>          {id, title, up, by, scenes:[{id, sid, num, head, setups:[{id, name, h, c, ph, shots:[num], g, lt:[lights], sx:[shots], tn}]}]}
+       scenes[].sid = the scene's lasting id (Script Desk's own, kept on the plan as scene.sid): it stays when a scene is renumbered.
+       c = what the picture is drawn from now · ph = the c of the picture The Grove holds. This is how a plan knows what was sent,
+       from any window or computer: opening it reads this one record and uploads only setups whose c isn't their ph.
      rec  spi~<key>~<setup> {u (data URL), w, h, hh (= the setup's h), at}
    key = this plan's id (a team project is t_<id>). "Build in Shot Plot" on a Light ID opens
    ?grove=<production>&plot=<key>&build=<…>: a new setup, pre-filled, sends its diagram back.
    ============================================================ */
-const GV={sent:{},t:0,busy:false,again:false,prods:null,prodsAt:0};
+// all = productions that link this plan · prods = those where this person may also edit the Shot List Sequencer · dead = productions
+// known to have let it go · idx = each production's sp~ record as last read or written here · big = setups whose picture won't fit
+const GV={t:0,busy:false,again:false,prods:null,all:null,prodsAt:0,prodsKey:null,dead:new Set(),gen:0,was:null,idx:{},tries:{},big:{}};
+const gvOff=()=>!ACCT_UID||!P||P.example||P.demo||String(projId).startsWith('share-');
+const gvCan=()=>!SPJ.id||!SPJ.loading&&SPCAN.edit;// a Viewer or Commenter sends nothing and takes nothing in
 const gvKey=()=>(window.SPJ&&SPJ.id)?'t_'+SPJ.id:projId;
 function gvHash(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193);}return (h>>>0).toString(36)+'.'+s.length.toString(36);}
 // what the plan diagram is drawn from: the setup's items, every shot's cameras and moves, the floor plan, names
 // what the diagram is drawn from: the setup, its shots, the floor plan, names, and the person's view choices
 // (Sizes, Labels, Layers, Eyelines, Distances on tape marks, the scene's "Show the 180° line") — unticked = left out
 function gvView(sc){let l180=true;try{l180=lineCfg(sc).show;}catch(e){}return {dims:!!V.dims,labels:V.labels,hid:[],eye:typeof OV!=='undefined'?!!OV.eyelines:true,md:typeof OV!=='undefined'?!!OV.markDist:true,l180};}
-function gvSetupHash(sc,su){return gvHash(JSON.stringify([sc.num,sceneHeading(sc),su.name,su.items,su.plan||null,(su.shots||[]).map(s=>[s.num,s.items,s.hide||null]),P.settings||null,sc.line180||null,gvView(sc),2]));}
+// the fingerprint used before Step 1B: only to see that a picture sent then is still right
+function gvOldHash(sc,su){return gvHash(JSON.stringify([sc.num,sceneHeading(sc),su.name,su.items,su.plan||null,(su.shots||[]).map(s=>[s.num,s.items,s.hide||null]),P.settings||null,sc.line180||null,gvView(sc),2]));}
+/* only what the picture shows: the setup's pieces, each shot's camera and moves with its number, the first shot's blocking, the
+   floor plan (and whether it has loaded), north, the sun when it's on, the 180° line, and the picture's ticks. Never volts,
+   breaker, crew pace, names, headings, or a piece's settings that aren't drawn */
+const GV_SKIP=new Set(['scope','supWas','rigWas','dSet','bulbNote']),GV_LSKIP=new Set(['circuit','power','intensity','beam','notes','note']);
+function gvIt(it){const o={},L=it.t!=='line'&&LIB[it.t],li=L&&L.kind==='light',ca=it.t==='camera';for(const k of Object.keys(it).sort()){if(GV_SKIP.has(k)||/^k[A-Z]/.test(k)||li&&GV_LSKIP.has(k)||ca&&(k==='notes'||k==='note'||k==='stop'))continue;o[k]=it[k];}return o;}
+function gvSetupHash(sc,su){return gvWith(sc,su,()=>{const X=xo(),pl=su.plan&&su.plan.img&&su.plan.exp!==false?su.plan:null,first=su.shots[0],v=gvView(sc);let line=null;
+  if(v.l180)try{const rep=lineReport(sc),R=rep.ref&&(lineRefFor(rep,su,first)||rep.ref);if(R){const on=su.items.concat(first?first.items:[]).filter(i=>i.t==='actor').map(i=>i.label);if(on.includes(rep.cfg.a)&&on.includes(rep.cfg.b))line=[rep.cfg.a,rep.cfg.b,R.s,R.num];}}catch(e){}
+  const sun=sc.sun&&sc.sun.on?[sc.sun,/^EXT/i.test(sc.ie||'')]:null;let north=0;try{north=northFor(sc,su);}catch(e){}
+  return gvHash(JSON.stringify([su.items.map(gvIt),pl,pl?!!IMG[pl.img]:0,(su.shots||[]).map(s=>{const c=(s.items||[]).filter(isCamIt);return c.length?[s.num,c.map(gvIt)]:0;}).filter(Boolean),first?blockingOf(first.items||[]).map(gvIt):0,line,sun,north,[v.dims,v.labels,v.eye,v.md],[X.blocking,X.grip,X.power],3]));});}
 // The Grove's copy of the plan diagram (agreed Dec 11, 11:36 AM): cropped to the set, its lights and everything labelled;
 // lines and labels drawn larger; no light washes and no grid; labels never dropped (they move out of each other's way,
 // with leader lines); wall sizes, distances and the scale bar kept. Anything unticked in the view is left out.
@@ -8564,41 +8676,84 @@ function gvSvg(sc,su){return gvWith(sc,su,()=>{const vw=gvView(sc);const C=THEME
   foot+=`<circle cx="${nx}" cy="${ny}" r="${r}" fill="none" stroke="#111" stroke-width="${1.2*px}"/><path d="M${nx+n.x*r} ${ny+n.y*r} L${nx-n.y*3*px} ${ny+n.x*3*px} L${nx+n.y*3*px} ${ny-n.x*3*px}Z" fill="#111"/>`+T(nx-r-4*px,ny+4*px,'N',{a:'end',b:1});
   y1=by+30*px;const W=x1-x0,H=y1-y0;const outW=Math.round(W*s),outH=Math.round(H*s);
   return `<svg xmlns="${ns}" width="${outW}" height="${outH}" viewBox="${x0} ${y0} ${W} ${H}"><defs><style>${BRANDFF}</style></defs><rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="#fff"/>${g}${foot}</svg>`;});}
-function gvPng(svg){return new Promise((res,rej)=>{const m=/width="(\d+)" height="(\d+)"/.exec(svg);const W0=m?+m[1]:1650,H0=m?+m[2]:1275;const img=new Image();const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
-  img.onload=()=>{let out=null;const base=Math.min(2200/Math.max(W0,H0),1.6);for(const k of [base,base*.85,base*.72]){const c=document.createElement('canvas');c.width=Math.round(W0*k);c.height=Math.round(H0*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
-      const p=c.toDataURL('image/png');if(p.length<=450000){out={u:p,w:c.width,h:c.height};break;}
-      for(const q of [.92,.86,.8]){const j=c.toDataURL('image/jpeg',q);if(j.length<=450000){out={u:j,w:c.width,h:c.height};break;}}if(out)break;}
-    URL.revokeObjectURL(url);out?res(out):rej('big');};
-  img.onerror=()=>{URL.revokeObjectURL(url);rej('img');};img.src=url;});}
-// productions I'm on whose settings link this plan (read again at most every 2 minutes)
-async function gvProds(force){if(!ACCT_UID)return [];if(GV.prods&&!force&&GV.prodsKey===gvKey()&&Date.now()-GV.prodsAt<120000)return GV.prods;
-  try{const q=await CFAccount.db().collection('productions').where('memberIds','array-contains',ACCT_UID).get();
-    GV.prods=q.docs.map(d=>({id:d.id,doc:d.data()})).filter(p=>((p.doc.settings&&p.doc.settings.sp)||[]).some(x=>x&&x.id===gvKey()))
-      .filter(p=>{const o=p.doc;if((o.owners||[]).includes(ACCT_UID))return true;const m=(o.members||{})[ACCT_UID]||{};return !!m.b&&(m.ed||[]).includes('seq');});
-    GV.prodsAt=Date.now();GV.prodsKey=gvKey();}catch(e){GV.prods=GV.prods||[];}return GV.prods;}
+const GV_MAX=()=>window.__gvMax||450000;
+/* small enough for The Grove's record: smaller and smaller, but never under 1000 px across, where its words stop being readable.
+   A picture that can't be made always says so ('big' or 'img'), so it can't hold up the rest */
+function gvPng(svg){return new Promise((res,rej)=>{const m=/width="(\d+)" height="(\d+)"/.exec(svg);const W0=m?+m[1]:1650,H0=m?+m[2]:1275;const img=new Image();const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));const end=(f,v)=>{clearTimeout(tm);URL.revokeObjectURL(url);f(v);};const tm=setTimeout(()=>end(rej,'img'),20000);
+  img.onload=()=>{try{let out=null;const big=Math.max(W0,H0),base=Math.min(2200/big,1.6),low=Math.min(base,1000/big);const ks=[base,base*.85,base*.72,base*.6,base*.5,low].filter((k,i,a)=>k>=low-1e-9&&a.indexOf(k)===i);for(const k of ks){const c=document.createElement('canvas');c.width=Math.round(W0*k);c.height=Math.round(H0*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+      const p=c.toDataURL('image/png');if(p.length<=GV_MAX()){out={u:p,w:c.width,h:c.height};break;}
+      for(const q of [.92,.86,.8,.7]){const j=c.toDataURL('image/jpeg',q);if(j.length<=GV_MAX()){out={u:j,w:c.width,h:c.height};break;}}if(out)break;}
+    out?end(res,out):end(rej,'big');}catch(e){end(rej,'img');}};
+  img.onerror=()=>end(rej,'img');img.src=url;});}
+/* productions I'm on whose settings link this plan. Asked once when a plan opens, again when The Grove sends or a link changes
+   (force, or prodsAt = 0), never on a timer. The answer comes from the server, so a production that isn't there has let the plan go */
+let GV_ASK=null;
+async function gvProds(force){if(!ACCT_UID)return [];const key=gvKey(),gen=GV.gen;if(GV.prods&&!force&&GV.prodsKey===key&&GV.prodsAt)return GV.prods;if(GV_ASK&&GV_ASK.key===key&&GV_ASK.gen===gen&&!force)return GV_ASK.p;
+  const run=(async()=>{try{const uid=ACCT_UID,q=await CFAccount.db().collection('productions').where('memberIds','array-contains',uid).get({source:'server'});if(gvKey()!==key||ACCT_UID!==uid)return [];
+      const mine=q.docs.map(d=>({id:d.id,doc:d.data()})),on=p=>((p.doc.settings&&p.doc.settings.sp)||[]).some(x=>x&&x.id===key);GV.all=mine.filter(on);
+      GV.prods=GV.all.filter(p=>{const o=p.doc;if((o.owners||[]).includes(uid))return true;const m=(o.members||{})[uid]||{};return !!m.b&&(m.ed||[]).includes('seq');});
+      GV.prodsAt=gen===GV.gen?Date.now():0;GV.prodsKey=key;GV.dead=new Set(mine.filter(p=>!on(p)).map(p=>p.id));gvLetGo();return GV.prods;}
+    catch(e){return GV.prodsKey===key&&GV.prods||[];}finally{if(GV_ASK&&GV_ASK.p===run)GV_ASK=null;}})();
+  GV_ASK={key,gen,p:run};return run;}
+/* ---- a production that no longer links this plan: its waiting rows and its link marks go, everything else stays ---- */
+function gvUnmark(){if(!GV.dead.size||!P)return 0;let n=0;const off=g=>g&&GV.dead.has(g.pid);P.scenes.forEach(sc=>sc.setups.forEach(su=>{if(off(su.grove)){delete su.grove;n++;}su.shots.forEach(sh=>{if(off(sh.grove)){delete sh.grove;delete sh.gv;n++;}});}));
+  if(P.gvSeen){for(const k of Object.keys(P.gvSeen))if(GV.dead.has(k.split('~')[0])){delete P.gvSeen[k];n++;}if(!Object.keys(P.gvSeen).length)delete P.gvSeen;}return n;}
+let GV_LG=0;
+function gvLetGo(){clearTimeout(GV_LG);if(gvOff())return;GV.dead.forEach(id=>{delete GS.rec[id];});const was=GS.conf.length;GS.conf=GS.conf.filter(x=>!GV.dead.has(x.pid));if(GS.conf.length!==was)gsCard();
+  if(gvCan()&&!GS.down&&!(Date.now()-GS.typed<1500)){if(gvUnmark())changed(true);}else if(gvCan())GV_LG=setTimeout(gvLetGo,700);
+  const l=planLinked();if(l!==GV.was){GV.was=l;renderTree();if(UI.R&&!$('#panel').contains(document.activeElement))renderPanel();}}
+// a plan has just been opened, or The Grove says something may have changed: look once
+function gvOpened(){GV.gen++;GV.prodsAt=0;if(gvOff())return;gvSoon(600);}
 // what The Grove's Lighting Plan imports from a setup (agreed Dec 4, Part 5; built Dec 11): its lights as fixture rows
 // (sun / window left out: that is natural light), its shots with their size, move and action, and whether it's a turnaround.
 function gvRows(su){const seen=new Set(),lt=[];const take=it=>{if(!it||seen.has(it.id))return;seen.add(it.id);const L=LIB[it.t];if(!L||L.kind!=='light'||L.shape==='sun'||it.on===false)return;
-    const o={n:L.name,w:+it.watts||0,role:it.role||'',gel:it.gel&&it.gel!=='None'?it.gel:'',mod:it.modifier&&it.modifier!=='None'?it.modifier:'',int:it.intensity==null?100:+it.intensity,k:+it.kelvin||0,mt:it.mount||''};lt.push(o);};
+    const o={n:L.name,w:+it.watts||0,role:it.role||'',gel:it.gel&&it.gel!=='None'?it.gel:'',mod:it.modifier&&it.modifier!=='None'?it.modifier:'',int:dimOf(it),k:+it.kelvin||0,mt:it.mount||''};lt.push(o);};
   (su.items||[]).forEach(take);(su.shots||[]).forEach(sh=>(sh.items||[]).forEach(take));
-  const sc=P.scenes.find(x=>x.setups.includes(su))||{};return {lt,sx:(su.shots||[]).map(sh=>{const pid=(sh.grove||{}).pid,o={id:sh.id,num:String(sh.num),d:sh.desc||'',sz:sh.size||'',mv:gsNow('mv',sh,su,sc),ln:gsNow('lens',sh,su,sc),rg:gsNow('rig',sh,su,sc),cs:gsNow('cast',sh,su,sc,pid,GS.rec[pid])};const g=gsOut(sh,su,sc);if(g)o.g=g;return o;}),tn:isTurn(su)};}
+  const sc=P.scenes.find(x=>x.setups.includes(su))||{};return {lt,sx:(su.shots||[]).filter(sh=>!isPh(sh)).map(sh=>{const pid=(sh.grove||{}).pid,o={id:sh.id,num:String(sh.num),d:sh.desc||'',sz:sh.size||'',mv:gsNow('mv',sh,su,sc),ln:gsNow('lens',sh,su,sc),rg:gsNow('rig',sh,su,sc),cs:gsNow('cast',sh,su,sc,pid,GS.rec[pid])};const g=gsOut(sh,su,sc);if(g)o.g=g;return o;}),tn:isTurn(su)};}
 function gvSoon(ms){clearTimeout(GV.t);GV.t=setTimeout(gvFeed,ms||4000);}
-async function gvFeed(){if(!ACCT_UID||!P||P.example||P.demo||String(projId).startsWith('share-'))return;if(GV.busy){GV.again=true;return;}GV.busy=true;
-  try{const prods=await gvProds();await gsSub();if(!prods.length)return;const key=gvKey();const fs=CFAccount.db();const TS=firebase.firestore.FieldValue.serverTimestamp;
-    const idx={id:key,title:P.title||'Untitled',up:Date.now(),by:(CFAccount.user()||{}).displayName||'',scenes:[]};const pics=[];
-    for(const sc of P.scenes||[]){const S={id:sc.id,num:String(sc.num),head:sceneHeading(sc),setups:[]};
-      for(const su of sc.setups||[]){const h=gvSetupHash(sc,su);S.setups.push(Object.assign({id:su.id,name:su.name,h,shots:(su.shots||[]).map(s=>String(s.num)),g:su.grove||null},gvRows(su)));pics.push([sc,su,h]);}
-      idx.scenes.push(S);}
-    const idxJ=JSON.stringify(Object.assign({},idx,{up:0}));
-    for(const p of prods){const recs=fs.collection('productions').doc(p.id).collection('rec');const sent=GV.sent[p.id]=GV.sent[p.id]||{};
-      for(const [sc,su,h] of pics){const k=key+'~'+su.id;if(sent[k]===h||su.grove&&su.grove.s&&!su.plan&&!(su.items||[]).length&&su.shots.every(q=>!(q.items||[]).length))continue;
-        let pic=null;try{pic=await gvPng(gvSvg(sc,su));}catch(e){continue;}
-        try{await recs.doc('spi~'+k).set({ar:'seq',w:['seq'],t:'spimg',up:TS(),by:ACCT_UID,x:false,d:null,n:0,dj:JSON.stringify({u:pic.u,w:pic.w,h:pic.h,hh:h,at:Date.now()})});sent[k]=h;}catch(e){}}
-      if(sent['$i']!==idxJ){try{await recs.doc('sp~'+key).set({ar:'seq',w:['seq'],t:'spsrc',up:TS(),by:ACCT_UID,x:false,d:null,n:0,dj:JSON.stringify(idx)});sent['$i']=idxJ;}catch(e){}}}
+// a setup sent here with nothing drawn yet has no picture
+const gvBare=su=>!!(su.grove&&su.grove.s&&!su.plan&&!(su.items||[]).length&&su.shots.every(q=>!(q.items||[]).length));
+const gvSame=(a,b)=>!!a&&!!b&&JSON.stringify(Object.assign({},a,{up:0,by:''}))===JSON.stringify(Object.assign({},b,{up:0,by:''}));
+function gvIndex(key,rows,was){const had={};((was&&was.scenes)||[]).forEach(sc=>(sc.setups||[]).forEach(u=>had[u.id]=u));
+  const idx={id:key,title:P.title||'Untitled',up:Date.now(),by:(CFAccount.user()||{}).displayName||'',scenes:[]};
+  for(const r of rows){const S={id:r.sc.id,num:String(r.sc.num),head:sceneHeading(r.sc),setups:[]};if(r.sc.sid)S.sid=r.sc.sid;
+    for(const {su,c,o} of r.L){const p=had[su.id];const h=p&&(p.c===c||p.c===undefined&&p.h===o)?p.h:c;const e=Object.assign({id:su.id,name:su.name,h,c,shots:(su.shots||[]).filter(x=>!isPh(x)).map(x=>String(x.num)),g:su.grove||null},gvRows(su));if(p&&p.ph)e.ph=p.ph;S.setups.push(e);}
+    idx.scenes.push(S);}
+  return {idx,had};}
+async function gvFeed(){clearTimeout(GV.t);if(gvOff())return;if(GV.busy){GV.again=true;return;}GV.busy=true;let later=0;
+  try{const key=gvKey(),load=LOADN,prods=await gvProds();await gsSub();if(!prods.length||!gvCan())return;const live=()=>gvKey()===key&&LOADN===load&&gvCan()&&!gvOff();if(!live())return;
+    // the floor plans first: a picture drawn without one would look finished. After three tries it goes without
+    for(const sc of P.scenes)for(const su of sc.setups){const k=su.plan&&su.plan.exp!==false&&su.plan.img;if(k&&!IMG[k])await imgGet(k);}if(!live())return;
+    if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,3000))]);if(!live())return;
+    const rows=P.scenes.map(sc=>({sc,L:sc.setups.map(su=>({su,c:gvSetupHash(sc,su),o:gvOldHash(sc,su)}))}));
+    const fs=CFAccount.db(),TS=firebase.firestore.FieldValue.serverTimestamp;const put=(ref,t,d)=>CWAIT(ref.set(Object.assign({ar:'seq',w:['seq'],t,up:TS(),by:ACCT_UID,x:false,d:null,n:0,dj:d?JSON.stringify(d):null},d?null:{x:true}))).catch(e=>{if(!(e&&e.code==='pending'))throw e;});
+    for(const p of prods){try{const recs=fs.collection('productions').doc(p.id).collection('rec');const mem=GV.idx[p.id];
+      const fine=ix=>{let n=0;ix.idx.scenes.forEach(S=>S.setups.forEach(u=>{if(u.ph!==u.c)return;delete GV.tries[u.id];if(GV.big[u.id]){delete GV.big[u.id];n=1;}}));if(n)renderTree();};if(mem)fine(gvIndex(key,rows,mem));
+      const need=ix=>ix.idx.scenes.some(S=>S.setups.some(u=>u.ph!==u.c&&!(GV.tries[u.id]&&GV.tries[u.id].c===u.c&&Date.now()<GV.tries[u.id].at)&&!gvBare(suById(u.id)||{shots:[]})));
+      if(mem&&gvSame(gvIndex(key,rows,mem).idx,mem)&&!need(gvIndex(key,rows,mem)))continue;
+      const d=await recs.doc('sp~'+key).get({source:'server'});if(!live())return;let was=null;try{const v=d.exists&&d.data();if(v&&!v.x&&v.dj)was=JSON.parse(v.dj);}catch(e){}
+      const {idx,had}=gvIndex(key,rows,was),by={};idx.scenes.forEach(S=>S.setups.forEach(u=>by[u.id]=u));
+      for(const {sc,L} of rows)for(const {su,c} of L){const e=by[su.id];if(e.ph===c||gvBare(su))continue;const id=su.id,pl=su.plan&&su.plan.exp!==false&&su.plan.img;let why='';
+        if(GV.tries[id]&&GV.tries[id].c===c&&Date.now()<GV.tries[id].at)continue;
+        if(pl&&!IMG[pl]&&!((GV.tries[id]||{}).n>=2&&GV.tries[id].c===c))why='plan';
+        else try{const pic=await gvPng(gvSvg(sc,su));if(!live())return;await put(recs.doc('spi~'+key+'~'+id),'spimg',{u:pic.u,w:pic.w,h:pic.h,hh:e.h,at:Date.now()});e.ph=c;}catch(x){why=x==='big'?'big':'img';}
+        // one that fails is left for later and never stops the rest
+        if(why){const n=((GV.tries[id]||{}).c===c?GV.tries[id].n:0)+1;GV.tries[id]={c,n,at:Date.now()+(why==='big'?9e8:Math.min(30,2**(n-1))*(window.__gvWait||60000))};}else delete GV.tries[id];
+        if((why==='big')!==!!GV.big[id]){if(why==='big')GV.big[id]=1;else delete GV.big[id];renderTree();}
+        await new Promise(r=>setTimeout(r,0));if(!live())return;}
+      for(const id in GV.tries)if(!by[id])delete GV.tries[id];for(const id in GV.big)if(!by[id])delete GV.big[id];
+      // a setup or scene that was deleted takes its picture with it
+      for(const id in had)if(!by[id]&&!suById(id)&&(had[id].ph||had[id].c===undefined))await put(recs.doc('spi~'+key+'~'+id),'spimg',null);
+      if(!gvSame(idx,was))await put(recs.doc('sp~'+key),'spsrc',idx);GV.idx[p.id]=idx;}catch(e){console.warn('grove feed',e);later=1;}}
   }catch(e){console.warn('grove feed',e);}
-  finally{GV.busy=false;if(GV.again){GV.again=false;gvSoon(1500);}}}
-{const _sv=scheduleSave;scheduleSave=function(){const r=_sv.apply(this,arguments);gvSoon();return r;};}
-setInterval(()=>{if(ACCT_UID)gvSoon(100);},60000);
+  finally{GV.busy=false;if(GV.again){GV.again=false;gvSoon(1500);}else{const at=Object.values(GV.tries).map(t=>t.at).filter(t=>t-Date.now()<864e5);if(later||at.length)gvSoon(Math.max(1000,(at.length?Math.min(...at):Date.now()+(window.__gvWait||60000))-Date.now()+50));}}}
+// after a save, only while a production links this plan (or that hasn't been asked yet)
+{const _sv=scheduleSave;scheduleSave=function(){const r=_sv.apply(this,arguments);if(GV.prodsKey!==gvKey()||!GV.prodsAt||(GV.all||[]).length)gvSoon();return r;};}
+{const _lp=loadProject;loadProject=function(){const r=_lp.apply(this,arguments);gvOpened();return r;};}
+{const _so=spOpen;spOpen=async function(){const ok=await _so.apply(this,arguments);if(ok)gvOpened();return ok;};}
+// back from The Grove's tab, where the plan may just have been linked
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!gvOff()&&!(GV.all||[]).length&&Date.now()-GV.prodsAt>15000)gvOpened();});
+{const _rt=renderTree;renderTree=function(){const r=_rt.apply(this,arguments);for(const id in GV.big){const row=document.querySelector(`#tree .suRow[data-setup="${CSS.escape(id)}"]`);if(row&&!(row.nextElementSibling&&row.nextElementSibling.classList.contains('gvBig')))row.insertAdjacentHTML('afterend','<div class="gvBig">Picture Too Large For The Grove</div>');}return r;};}
 
 /* ============================================================
    Send To Shot Plot (The Grove's Shot List; approved as mocked Dec 20). The Grove keeps one record per linked plan,
@@ -8612,7 +8767,7 @@ setInterval(()=>{if(ACCT_UID)gvSoon(100);},60000);
    - Lens and rig are the shot's camera's; until one is placed they wait on the shot (gvLens, gvRig) and go on the first camera.
    - P.gvSeen {<production>~<shot>: when sent}: a shot deleted here comes back only when it is sent again.
    ============================================================ */
-const GS={rec:{},sub:{},key:null,conf:[],t:0,typed:0,down:false};
+const GS={rec:{},sub:{},doc:{},key:null,conf:[],t:0,typed:0,down:false};
 const GSL={num:'Shot',act:'Description',type:'Size',mv:'Movement',lens:'Lens',rig:'Support',cast:'Cast',L:'Light ID'};
 const gsLow=t=>String(t==null?'':t).trim().toLowerCase(),gsNat=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
 const gsCam=sh=>(sh.items||[]).find(i=>i.t==='camera');
@@ -8644,30 +8799,35 @@ function gsPut(f,v,sh,su,sc,pid,rec){const c=gsCam(sh);
   else if(f==='cast'){if(v)sh.gvCast=v;else delete sh.gvCast;}
   else if(f==='L')gsMove(sh,su,sc,gsSetup(sc,v,pid,rec));}
 function gsMove(sh,su,sc,to){if(to===su)return;su.shots=su.shots.filter(x=>x!==sh);to.shots.push(sh);to.shots.sort((a,b)=>gsNat(a.num,b.num));
-  if(!su.shots.length&&!(su.items||[]).length)sc.setups=sc.setups.filter(x=>x!==su);else if(!su.shots.length)su.shots.push(mkShot(nextShotNum(sc)));}
+  if(!su.shots.length&&!(su.items||[]).length)sc.setups=sc.setups.filter(x=>x!==su);else if(!su.shots.length)su.shots.push(phShot(sc,su));}
+/* what comes from The Grove gets an id worked out from The Grove's own, so two open copies of a plan make one shot, not two */
+const gsId=(...a)=>'v'+gvHash(a.join('|')).replace('.','');
+const gsFree=id=>!P.scenes.some(sc=>sc.id===id||sc.setups.some(su=>su.id===id||su.shots.some(sh=>sh.id===id)));
+function gsReId(o,items){const m={};(items||[]).forEach((x,k)=>{m[x.id]=o+'_'+k;x.id=m[x.id];});(items||[]).forEach(x=>['owner','dolly','rig','forLight','fork'].forEach(k=>{if(m[x[k]])x[k]=m[x[k]];}));}
 // the setup a Light ID is in this scene: the one it came from, the one sent before, the one with its name, or a new one
 function gsSetup(sc,L,pid,rec){const id=(rec.su||{})[L];let su=id&&sc.setups.find(x=>x.id===id);if(su)return su;const name=L?'Light ID '+L:'No Light ID';
-  su=sc.setups.find(x=>x.grove&&x.grove.pid===pid&&(x.grove.L||'')===L)||sc.setups.find(x=>gsLow(x.name)===gsLow(name));if(!su){su=mkSetup(name);sc.setups.push(su);}if(!su.grove)su.grove={pid,L,s:1};return su;}
-function gsScene(num,rec){const w=gsLow(num);let sc=P.scenes.find(s=>gsLow(s.num)===w);const h=(rec.sc||{})[num]||{};
+  su=sc.setups.find(x=>x.grove&&x.grove.pid===pid&&(x.grove.L||'')===L)||sc.setups.find(x=>gsLow(x.name)===gsLow(name));if(!su){su=mkSetup(name);const id2=gsId(pid,sc.id,'L',L);if(gsFree(id2))su.id=id2;sc.setups.push(su);}if(!su.grove)su.grove={pid,L,s:1};return su;}
+function gsScene(num,rec,letter){const h=(rec.sc||{})[num]||{};let sc=h.sid&&P.scenes.find(s=>s.sid===h.sid)||sceneByNum(num,letter);
   const head=()=>{const ie=String(h.ie||'').toUpperCase().replace(/\s/g,'').replace(/\.+/g,'');if(ie)sc.ie=/\//.test(ie)?'INT./EXT.':ie==='EXT'?'EXT.':'INT.';if(h.loc)sc.loc=String(h.loc).toUpperCase();if(h.tod)sc.tod=String(h.tod).toUpperCase();};
-  if(!sc){sc=mkScene(num);sc.setups=[];const i=P.scenes.findIndex(s=>gsNat(s.num,num)>0);i<0?P.scenes.push(sc):P.scenes.splice(i,0,sc);head();}else if(sc.loc==='LOCATION'&&!sc.sd)head();return sc;}
+  if(!sc){sc=mkScene(num);sc.setups=[];const id2=gsId('sc',h.sid||num);if(gsFree(id2))sc.id=id2;const i=P.scenes.findIndex(s=>gsNat(s.num,num)>0);i<0?P.scenes.push(sc):P.scenes.splice(i,0,sc);head();}else if(sc.loc==='LOCATION'&&!sc.sd)head();if(h.sid&&!sc.sid)sc.sid=h.sid;return sc;}
 const gsBlank=sh=>!sh.desc&&!(sh.items||[]).length&&!sh.notes&&!sh.blocking&&!(sh.cover||[]).length&&!sh.frame&&!sh.sdId&&!sh.grove;
 const gsDrawn=(sh,su)=>!!((sh.items||[]).length||sh.frame||sh.notes||sh.blocking||(sh.cover||[]).length||((su.items||[]).length||su.plan)&&su.shots.length===1);
 const gsFresh=sc=>sc.loc==='LOCATION'&&!sc.script&&!sc.sdKey&&sc.setups.length===1&&/^Setup A$/.test(sc.setups[0].name)&&!(sc.setups[0].items||[]).length&&!sc.setups[0].plan&&sc.setups[0].shots.every(gsBlank);
 function gsFind(pid,id){let r=null;gsAll((sh,su,sc)=>{if(!r&&sh.grove&&sh.grove.pid===pid&&sh.grove.id===id)r={sh,su,sc};});return r;}
 // one shot brought in, or an unlinked one here with its letter linked to it
-function gsAdd(pid,rec,id){const e=rec.shots[id];const blank=P.scenes.length===1&&gsFresh(P.scenes[0])?P.scenes[0]:null;const sc=gsScene(e.sc,rec);let at=null;
+function gsAdd(pid,rec,id){const e=rec.shots[id];const blank=P.scenes.length===1&&gsFresh(P.scenes[0])?P.scenes[0]:null;const sid=gsId(pid,'sh',id);const sc=gsScene(e.sc,rec,e.f.num);let at=null;gsAll((sh,su,z)=>{if(z===sc&&sh.id===sid)at={sh,su};});
   sc.setups.forEach(su=>su.shots.forEach(sh=>{if(!at&&!sh.grove&&(sh.id===e.u||gsLow(sh.num)===gsLow(e.f.num)))at={sh,su};}));
   const isNew=!at||gsBlank(at.sh)&&!(at.su.items||[]).length;let sh,su;
-  if(!at){su=gsSetup(sc,e.f.L,pid,rec);sh=mkShot(e.f.num);su.shots.push(sh);su.shots.sort((a,b)=>gsNat(a.num,b.num));seedShot(su,sh);}
+  if(!at){su=gsSetup(sc,e.f.L,pid,rec);sh=mkShot(e.f.num);su.shots.push(sh);su.shots.sort((a,b)=>gsNat(a.num,b.num));seedShot(su,sh);if(gsFree(sid)){sh.id=sid;gsReId(sid,sh.items);}}
   else{({sh,su}=at);if(!(su.items||[]).length&&!su.plan){const to=gsSetup(sc,e.f.L,pid,rec);gsMove(sh,su,sc,to);su=to;}}
-  sh.grove={pid,id};sh.gv={};
+  sh.grove={pid,id};sh.gv={};delete sh.ph;
   for(const f in GSL){const g=String(e.f[f]||''),was=gsNow(f,sh,su,sc,pid,rec);if(f!=='L'&&g)gsPut(f,g,sh,su,sc,pid,rec);
     /* nothing said there: what is here goes to The Grove, unless it is only what every new shot starts with */
     const mine=!g&&!isNew&&was&&!(f==='type'&&was==='MS')&&!(f==='mv'&&was==='Static')&&f!=='L';sh.gv[f]={g,m:mine?'':gsNow(f,sh,su,sc,pid,rec)};}
   // the placeholder a new plan or scene starts with
   sc.setups=sc.setups.filter(x=>x===su||!(/^Setup A$/.test(x.name)&&!(x.items||[]).length&&!x.plan&&!x.notes&&x.shots.every(gsBlank)));if(blank&&blank!==sc)P.scenes=P.scenes.filter(x=>x!==blank);}
-function gsDrop(r){const {sh,su,sc}=r;su.shots=su.shots.filter(x=>x!==sh);if(!su.shots.length)sc.setups=sc.setups.filter(x=>x!==su);if(!sc.setups.length)P.scenes=P.scenes.filter(x=>x!==sc);normalize(P);}
+/* The Grove removed a shot. When it was the setup's last one, the setup, its lights, its drawing and the scene stay */
+function gsDrop(r){const {sh,su,sc}=r;su.shots=su.shots.filter(x=>x!==sh);if(!su.shots.length){const p=phShot(sc,su),it=(sh.items||[]).filter(i=>!isCamIt(i));it.filter(i=>!isBlocking(i)&&!i.fork).forEach(i=>{i.scope='setup';su.items.push(i);});p.items=it.filter(isBlocking);su.shots.push(p);}normalize(P);}
 // everything The Grove changed since, taken in; what needs an answer goes on the card
 function gsTake(){const conf=[];let did=false,added=0;const seen=P.gvSeen||{};
   for(const pid in GS.rec){const rec=GS.rec[pid];if(!rec||!rec.shots)continue;
@@ -8677,7 +8837,8 @@ function gsTake(){const conf=[];let did=false,added=0;const seen=P.gvSeen||{};
       if(!e){if(!(rec.del||{})[id])continue;if(gsDrawn(sh,r.su))conf.push({pid,id,gone:1,num:sh.num});else{gsDrop(r);did=true;}continue;}
       if(e.o){delete sh.grove;delete sh.gv;did=true;continue;}
       // its scene was renumbered or it moved to another scene there
-      let {su,sc}=r;if(gsLow(sc.num)!==gsLow(e.sc)&&gsLow(scBase(sc))!==gsLow(e.sc)){const mates=all.filter(x=>x.sc===sc);const one=mates.every(x=>(rec.shots[x.sh.grove.id]||{}).sc===e.sc);let n=0;sc.setups.forEach(u=>n+=u.shots.length);
+      let {su,sc}=r;const eid=((rec.sc||{})[e.sc]||{}).sid;if(eid&&!sc.sid&&gsLow(sc.num)===gsLow(e.sc)){sc.sid=eid;did=true;}
+      if(eid&&sc.sid===eid){if(gsLow(sc.num)!==gsLow(e.sc)&&gsLow(scBase(sc))!==gsLow(e.sc)){sc.num=e.sc;did=true;}}else if(gsLow(sc.num)!==gsLow(e.sc)&&gsLow(scBase(sc))!==gsLow(e.sc)){const mates=all.filter(x=>x.sc===sc);const one=mates.every(x=>(rec.shots[x.sh.grove.id]||{}).sc===e.sc);let n=0;sc.setups.forEach(u=>n+=u.shots.length);
         if(one&&mates.length===n&&!P.scenes.some(s=>gsLow(s.num)===gsLow(e.sc))){sc.num=e.sc;did=true;}else if(!(su.items||[]).length){const to=gsScene(e.sc,rec),tu=gsSetup(to,e.f.L,pid,rec);gsMove(sh,su,sc,tu);if(!sc.setups.length)P.scenes=P.scenes.filter(x=>x!==sc);su=tu;sc=to;did=true;}}
       sh.gv=sh.gv||{};for(const f in GSL){const g=String(e.f[f]||''),v=sh.gv[f]||(sh.gv[f]={g:'',m:gsNow(f,sh,su,sc,pid,rec)});if(v.g===g)continue;const now=gsNow(f,sh,su,sc,pid,rec);
         const same=f==='act'||f==='num'?now===g:f==='L'?now===g:f==='lens'?now===g||gsLow(now)===gsLow(g):false;
@@ -8689,15 +8850,21 @@ function gsTake(){const conf=[];let did=false,added=0;const seen=P.gvSeen||{};
 // The Grove's words as they would read here (to see whether both sides ended up the same)
 function gsTry(f,g,now){if(f==='type')return gsSize(g)||g;if(f==='mv')return gsMv(g).join(' + ')||'Static';if(f==='rig')return seqWord(SEQ_RIG,SUPPORTS,g)[0]||g;
   if(f==='lens'){const c={lens:35};return g&&gsLens(c,g)?gsLensTxt(c):g;}if(f==='cast')return gsLow(g)===gsLow(now)?now:g;return g;}
-function gsRun(){clearTimeout(GS.t);if(!P||P.example||P.demo||String(projId).startsWith('share-')||GS.key!==gvKey())return;
+function gsRun(){clearTimeout(GS.t);if(gvOff()||!gvCan()||GS.key!==gvKey())return;
   // never while something is being typed or dragged, or a window is open
   const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&Date.now()-GS.typed<1500;if(GS.down||typing||$('#modal').classList.contains('open')){GS.t=setTimeout(gsRun,700);return;}
   const r=gsTake();if(r.did)changed(true);gsCard();if(r.added)toast(`${r.added} shot${r.added===1?'':'s'} from The Grove`);}
 for(const n of ['pointerdown','pointerup','pointercancel'])document.addEventListener(n,()=>{GS.down=n==='pointerdown';},true);document.addEventListener('input',()=>{GS.typed=Date.now();},true);
 // listens to every production that links this plan
-async function gsSub(){const key=gvKey();if(GS.key!==key){Object.values(GS.sub).forEach(f=>f());GS.sub={};GS.rec={};GS.conf=[];GS.key=key;gsCard();}if(!ACCT_UID||!P||P.example||P.demo||String(projId).startsWith('share-'))return;
-  const L=await gvProds();if(gvKey()!==key)return;for(const p of L)if(!GS.sub[p.id])GS.sub[p.id]=CFAccount.db().collection('productions').doc(p.id).collection('rec').doc('sps~'+key).onSnapshot(d=>{const o=d.exists&&d.data();if(!o||o.x||!o.dj)return;try{GS.rec[p.id]=JSON.parse(o.dj);}catch(e){return;}GS.rec[p.id].name=(p.doc&&p.doc.title)||GS.rec[p.id].title||'';gsRun();},()=>{delete GS.sub[p.id];});
-  for(const id in GS.sub)if(!L.some(p=>p.id===id)){GS.sub[id]();delete GS.sub[id];delete GS.rec[id];}}
+async function gsSub(){const key=gvKey();const stop=()=>{Object.values(GS.sub).forEach(f=>f());Object.values(GS.doc).forEach(f=>f());GS.sub={};GS.doc={};GS.rec={};GS.conf=[];};
+  if(GS.key!==key){stop();GS.key=key;GV.idx={};GV.tries={};GV.big={};GV.dead=new Set();GV.all=GV.prodsKey===key?GV.all:null;gsCard();}if(gvOff()){stop();gsCard();return;}
+  const L=gvCan()?await gvProds():(await gvProds(),[]);if(gvKey()!==key)return;
+  // each production that links this plan is watched for the link itself: unlinked, or this person's rights changed there → look again
+  const sig=o=>JSON.stringify([((o.settings||{}).sp||[]).some(x=>x&&x.id===key),(o.owners||[]).includes(ACCT_UID),(o.members||{})[ACCT_UID]||null]);
+  for(const p of GV.prodsKey===key&&GV.all||[])if(!GS.doc[p.id]){const was=sig(p.doc);const again=()=>{if(!GS.doc[p.id])return;GS.doc[p.id]();delete GS.doc[p.id];if(gvKey()===key)gvOpened();};GS.doc[p.id]=CFAccount.db().collection('productions').doc(p.id).onSnapshot(d=>{if(d.metadata.fromCache)return;if(!d.exists||sig(d.data())!==was)setTimeout(again,0);},()=>setTimeout(again,0));}
+  for(const p of L)if(!GS.sub[p.id])GS.sub[p.id]=CFAccount.db().collection('productions').doc(p.id).collection('rec').doc('sps~'+key).onSnapshot(d=>{const o=d.exists&&d.data();if(!o||o.x||!o.dj)return;try{GS.rec[p.id]=JSON.parse(o.dj);}catch(e){return;}GS.rec[p.id].name=(p.doc&&p.doc.title)||GS.rec[p.id].title||'';gsRun();},()=>{delete GS.sub[p.id];});
+  for(const id in GS.sub)if(!L.some(p=>p.id===id)){GS.sub[id]();delete GS.sub[id];delete GS.rec[id];const n=GS.conf.length;GS.conf=GS.conf.filter(x=>x.pid!==id);if(n!==GS.conf.length)gsCard();}
+  for(const id in GS.doc)if(!(GV.all||[]).some(p=>p.id===id)){GS.doc[id]();delete GS.doc[id];}}
 // the first camera placed on a shot takes the lens and support that came with it
 function gsCamIn(){try{const sh=P&&shot();if(!sh||!sh.grove||!(sh.gvLens||sh.gvRig))return;const c=gsCam(sh);if(!c)return;if(sh.gvLens)gsLens(c,sh.gvLens);if(sh.gvRig)c.support=sh.gvRig;delete sh.gvLens;delete sh.gvRig;const su=setup(),sc=scene();for(const f of ['lens','rig'])if(sh.gv&&sh.gv[f])sh.gv[f].m=gsNow(f,sh,su,sc,sh.grove.pid,GS.rec[sh.grove.pid]);return true;}catch(e){}}
 {const _ch=changed;changed=function(){gsCamIn();return _ch.apply(this,arguments);};}
@@ -8722,9 +8889,10 @@ function gsClick(e){const b=e.target.closest('[data-g]');if(!b)return;const x=GS
 
 // ---- From The Grove… (the Shot list window): the production's Shot List, to pick from here
 async function gsPick(){openModal('<h3>From The Grove</h3><div class="pSub">Loading…</div><div class="mFoot"><button class="btn" id="gsBack">Back</button></div>');$('#gsBack').onclick=openShotList;GV.prodsAt=0;try{await gsSub();}catch(e){}
+  const shut=(GV.all||[]).filter(p=>!(GV.prods||[]).some(q=>q.id===p.id)).map(p=>p.doc.title||'Untitled');
   for(let i=0;i<12&&!Object.keys(GS.rec).length&&Object.keys(GS.sub).length;i++)await new Promise(r=>setTimeout(r,250));if(!$('#gsBack'))return;
   const L=Object.keys(GS.rec).filter(p=>Object.keys(GS.rec[p].shots||{}).length);let pid=L[0];const off=new Set();
-  const draw=()=>{if(!L.length){openModal(`<h3>From The Grove</h3><p>${!ACCT_UID?'Sign in to bring in shots from The Grove.':Object.keys(GS.sub).length?'No shots in The Grove yet.':'No production in The Grove links this plan. Link it in the production’s Settings.'}</p><div class="mFoot"><button class="btn" id="gsBack">Back</button></div>`);$('#gsBack').onclick=openShotList;return;}
+  const draw=()=>{if(!L.length){openModal(`<h3>From The Grove</h3><p>${!ACCT_UID?'Sign in to bring in shots from The Grove.':Object.keys(GS.sub).length?'No shots in The Grove yet.':!gvCan()?'You can look at this plan but not change it.':shut.length?`You can’t edit the Shot List Sequencer in ${esc(shut.join(', '))}.`:'No production in The Grove links this plan. Link it in the production’s Settings.'}</p><div class="mFoot"><button class="btn" id="gsBack">Back</button></div>`);$('#gsBack').onclick=openShotList;return;}
     const rec=GS.rec[pid],by={};for(const id in rec.shots)(by[rec.shots[id].sc]=by[rec.shots[id].sc]||[]).push(id);const left=id=>!gsFind(pid,id)&&!rec.shots[id].o;const go=Object.keys(rec.shots).filter(id=>left(id)&&!off.has(rec.shots[id].sc));
     openModal(`<h3>From The Grove</h3>${L.length>1?`<select class="in" id="gsProd" aria-label="Production">${L.map(p=>`<option value="${esc(p)}" ${p===pid?'selected':''}>${esc(GS.rec[p].name||'Untitled')}</option>`).join('')}</select>`:`<div class="pSub">${esc(rec.name||'')}</div>`}
       <div class="sdScenes">${Object.keys(by).sort(gsNat).map(sc=>{const n=by[sc].filter(left).length,h=(rec.sc||{})[sc]||{};return `<label class="sdSc"><input type="checkbox" data-gs="${esc(sc)}" ${n&&!off.has(sc)?'checked':''} ${n?'':'disabled'}><b>${esc(sc)}</b><span>${esc([h.ie,h.loc].filter(Boolean).join(' '))}${h.tod?' – '+esc(h.tod):''}</span><small>${n?`${n} shot${n===1?'':'s'}`:'Up To Date'}</small></label>`;}).join('')}</div>
@@ -8732,7 +8900,7 @@ async function gsPick(){openModal('<h3>From The Grove</h3><div class="pSub">Load
     $('#gsBack').onclick=openShotList;const mb=$('#modalBox');mb.onchange=e=>{const t=e.target;if(t.id==='gsProd'){pid=t.value;off.clear();}else if(t.dataset.gs)t.checked?off.delete(t.dataset.gs):off.add(t.dataset.gs);else return;const k=t.dataset.gs;draw();const f=k&&$(`[data-gs="${CSS.escape(k)}"]`);if(f)f.focus();};
     $('#gsGo').onclick=()=>{if(!go.length)return;snap();P.gvSeen=P.gvSeen||{};for(const id of go){gsAdd(pid,rec,id);P.gvSeen[pid+'~'+id]=Date.now();}normalize(P);fixView();changed(true);toast(`${go.length} shot${go.length===1?'':'s'} from The Grove`);gvSoon(300);openShotList();};};
   draw();}
-try{const ch=new BroadcastChannel('cf-shotplot');ch.onmessage=e=>{if(e.data&&e.data.t==='who'&&P&&ACCT_UID&&e.data.key===gvKey())ch.postMessage({t:'here',key:e.data.key});};}catch(e){}
+try{const ch=new BroadcastChannel('cf-shotplot');ch.onmessage=e=>{if(e.data&&e.data.t==='who'&&P&&ACCT_UID&&e.data.key===gvKey()){ch.postMessage({t:'here',key:e.data.key});if(!(GV.prods||[]).length)gvOpened();}};}catch(e){}
 {const s=document.createElement('style');s.textContent=`#gsCard{position:fixed;left:50%;top:84px;transform:translateX(-50%);width:440px;max-width:92%;background:#1d2025;color:#f4efe6;border:1.5px solid #f08a3c;border-radius:10px;font:14px/1.45 Lato,sans-serif;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.5);z-index:60}
 #gsCard h3{font:500 19px "EB Garamond",serif;margin:0 0 8px;color:#fff}#gsCard .ls{max-height:50vh;overflow:auto;overscroll-behavior:contain}#gsCard .r{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #3a3f47}#gsCard .r span{flex:1;min-width:0;overflow-wrap:anywhere}#gsCard button{font:700 12.5px Lato,sans-serif;background:transparent;color:#fff;border:1px solid #6b7280;border-radius:6px;padding:6px 10px;cursor:pointer;max-width:130px}#gsCard button.p{background:#bd5103;border-color:#bd5103}#gsCard button:focus-visible{outline:2px solid #f0935a;outline-offset:2px}
 @media(max-width:700px){#gsCard{top:64px}#gsCard .r{flex-wrap:wrap}#gsCard .r span{flex:1 1 100%}#gsCard button{flex:1;max-width:none;padding:10px}}@media print{#gsCard{display:none}}`;document.head.appendChild(s);}
@@ -8740,24 +8908,24 @@ try{const ch=new BroadcastChannel('cf-shotplot');ch.onmessage=e=>{if(e.data&&e.d
 // ---- Build in Shot Plot: a new setup for a Light ID, pre-filled from The Grove
 const GVQ=new URLSearchParams(location.search);
 function gvBuildDecode(){try{const b=GVQ.get('build');if(!b)return null;return JSON.parse(decodeURIComponent(escape(atob(b.replace(/-/g,'+').replace(/_/g,'/')))));}catch(e){return null;}}
-async function gvOpenPlot(key){if(!key)return true;if(key===gvKey())return true;
+async function gvOpenPlot(key){if(!key)return true;while(saving)await new Promise(r=>setTimeout(r,100));if(key===gvKey())return true;
   if(key.startsWith('t_')){return (await spOpen(key.slice(2)))!==false;}
-  const list=await listProjects();const p=list.find(x=>x.id===key&&x.json);if(!p){toast('That plan isn’t in your account. Ask its owner to share it with you.');return false;}
+  const list=await listProjects();const p=list.find(x=>x.id===key&&x.json);if(!p){toast(!LIST_OK?'Couldn’t reach your account. Check your connection.':'That plan isn’t in your account. Ask its owner to share it with you.');return false;}
   if(dirty)await doSave();loadProject(p.id,p.json);return true;}
-function gvApplyBuild(b){if(!b)return;const want=String(b.sc||'').toUpperCase();let sc=P.scenes.find(s=>String(s.num).toUpperCase()===want);
-  if(!sc){sc=mkScene(b.sc||'1');sc.setups=[];if(b.head){const m=String(b.head).match(/^(INT\.?\/EXT\.?|EXT\.?\/INT\.?|INT\.?|EXT\.?)\s*(.*?)(?:\s*[-–]\s*([A-Z ]+))?$/i);if(m){sc.ie=m[1].toUpperCase().replace(/\.?$/,'.');sc.loc=(m[2]||'LOCATION').toUpperCase();if(m[3])sc.tod=m[3].trim().toUpperCase();}}P.scenes.push(sc);}
+function gvApplyBuild(b){if(!b)return;if(!gvCan()){toast('You can look at this plan but not change it.',5000);return;}let sc=P.scenes.flatMap(z=>z.setups.map(u=>[z,u])).filter(([,u])=>u.grove&&u.grove.pid===b.pid&&u.grove.L===b.L).map(x=>x[0])[0]||sceneByNum(b.sc,(b.shots||[])[0]);
+  if(!sc){sc=mkScene(b.sc||'1');sc.setups=[];if(b.head){const m=String(b.head).trim().match(/^(INT\.?\s*\/\s*EXT|EXT\.?\s*\/\s*INT|I\s*\/\s*E|INT|EXT)\b[\s.]*(.*?)(?:\s+[-–—]\s*([A-Z ]+))?$/i);if(m){sc.ie=/\//.test(m[1])?'INT./EXT.':/^EXT/i.test(m[1])?'EXT.':'INT.';sc.loc=(m[2]||'LOCATION').toUpperCase();if(m[3])sc.tod=m[3].trim().toUpperCase();}}P.scenes.push(sc);}
   // the same Light ID asked again opens the setup it already has
   let su=sc.setups.find(u=>u.grove&&u.grove.pid===b.pid&&u.grove.L===b.L);
   if(!su){snap();su=mkSetup('Light ID '+b.L);su.grove={pid:b.pid,L:b.L};
-    const shots=(b.shots||[]).length?b.shots:[String(sc.num)+'A'];shots.forEach(n=>{const s=mkShot(String(n));const d=(b.act||{})[n];if(d)s.desc=d;su.shots.push(s);});
+    (b.shots||[]).forEach(n=>{const s=mkShot(String(n));const d=(b.act||{})[n];if(d)s.desc=d;su.shots.push(s);});if(!su.shots.length)su.shots.push(phShot(sc,su));
     const rows=(b.rows||[]).map(r=>[r.role,(r.fix||[]).join(', '),r.grip,r.gel,r.dim,r.mount].filter(Boolean).join(' · ')).filter(Boolean);
     su.notes=['From The Grove · Light ID '+b.L].concat(rows.map(r=>'– '+r)).concat(b.note?[b.note]:[]).join('\n');sc.setups.push(su);}
   V.sceneId=sc.id;V.setupId=su.id;V.shotId=su.shots[0]?su.shots[0].id:null;V.sel=null;fixView();changed();setTimeout(fit,40);
   toast(`Setup for Light ID ${b.L} is ready. Save your diagram and it goes back to The Grove.`);history.replaceState(null,'',location.pathname);}
-async function gvBoot(){if(!GVQ.get('grove'))return;for(let i=0;i<60&&!ACCT_UID;i++)await new Promise(r=>setTimeout(r,500));
-  if(!ACCT_UID){toast('Sign in to build this setup for The Grove');return;}await new Promise(r=>setTimeout(r,1500));
-  const ok=await gvOpenPlot(GVQ.get('plot'));if(!ok)return;const b=gvBuildDecode();if(b){b.pid=b.pid||GVQ.get('grove');gvApplyBuild(b);}else{const su=GVQ.get('su');if(su)P.scenes.forEach(sc=>sc.setups.forEach(u=>{if(u.id===su){V.sceneId=sc.id;V.setupId=u.id;V.shotId=u.shots[0]?u.shots[0].id:null;V.sel=null;fixView();changed(true,true);setTimeout(fit,40);}}));history.replaceState(null,'',location.pathname);}GV.prodsAt=0;gsSub().catch(()=>{});gvSoon(3000);}
-if(!SHARE_ID)setTimeout(()=>gvBoot().catch(e=>console.warn(e)),600);
+/* a link from The Grove waits for what it needs, not for a clock: the sign-in (however long that takes), then the account's plans */
+async function gvBoot(){if(!GVQ.get('grove'))return;const b=gvBuildDecode();if(!acctStarted)await startAccount().catch(()=>{});if(acctStarted)await AUTH1;
+  if(!ACCT_UID){showWelcome();toast(b?'Sign in to build this setup for The Grove':'Sign in to open this plan',6000);}await SIGNED;
+  const ok=await gvOpenPlot(GVQ.get('plot'));if(!ok||GVQ.get('plot')&&gvKey()!==GVQ.get('plot'))return;closeModal();if(b){b.pid=b.pid||GVQ.get('grove');gvApplyBuild(b);}else{const su=GVQ.get('su');if(su)P.scenes.forEach(sc=>sc.setups.forEach(u=>{if(u.id===su){V.sceneId=sc.id;V.setupId=u.id;V.shotId=u.shots[0]?u.shots[0].id:null;V.sel=null;fixView();changed(true,true);setTimeout(fit,40);}}));history.replaceState(null,'',location.pathname);}gvOpened();}
 
 /* ============================================================
    Placing from the library, the sun dial, and older plans (Step 1A, Dec 23)
@@ -8777,7 +8945,7 @@ for(const n of ['pointerup','pointercancel'])window.addEventListener(n,()=>{cons
 /* plans saved before this: a mock-up look kept on the scene becomes a view choice, and the scene keeps only its heading */
 {const _nz=normalize;normalize=function(p){const r=_nz(p);try{r.scenes.forEach(sc=>{if(sc.mockTod){if(BG_TOD[sc.mockTod]&&sc.mockTod!==headTod(sc)&&!MF_LOOK[sc.id])mfLook([sc.id],sc.mockTod);delete sc.mockTod;}if(sc.sun){sunPlaced(sc.sun);}});}catch(e){}return r;};}
 
-(SHARE_ID?bootShare():boot()).then(()=>{resize();fit();});
+(SHARE_ID?bootShare():boot()).then(()=>{resize();if(P)fit();if(!SHARE_ID)gvBoot().catch(e=>console.warn(e));});
 resize();
 if('serviceWorker' in navigator&&!(window.claude&&window.claude.use)&&/^(https:|http:\/\/localhost)/.test(location.href))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
