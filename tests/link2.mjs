@@ -17,7 +17,7 @@ const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g,'-'
 const go=(p,q)=>p.goto(B+'shot-plot/?'+new URLSearchParams(Object.assign({grove:pid,plot:key},q)));
 const T=await c.newPage();T.on('pageerror',x=>console.log('PE',String(x).slice(0,300)));
 // flash check: nothing about signing in while it opens
-const seen=[];await T.exposeFunction('__see',t=>seen.push(t));await T.addInitScript(()=>{const f=()=>{try{const b=document.querySelector('#bAcct'),w=document.querySelector('#welcome'),c=document.querySelector('#cover');if(!c&&(b&&!b.hidden&&/Sign in/.test(b.textContent)||w&&!w.hidden))window.__see('signin');if(!c&&document.querySelector('#saveStat')&&/Saved in this browser/.test(document.querySelector('#saveStat').title))window.__see('browser')}catch(e){}requestAnimationFrame(f)};requestAnimationFrame(f)});
+const seen=[];await T.exposeFunction('__see',t=>seen.push(t));await T.addInitScript(()=>{const f=()=>{try{const b=document.querySelector('#bAcct'),w=document.querySelector('#welcome'),c=document.querySelector('#cover');if(!c&&(b&&!b.hidden&&/Sign in/.test(b.textContent)||w&&!w.hidden))window.__see('signin');if(!c&&document.querySelector('#saveStat')&&/Saved in this browser/i.test(document.querySelector('#saveStat').title))window.__see('browser')}catch(e){}requestAnimationFrame(f)};requestAnimationFrame(f)});
 await go(T,{by:uid,build:enc({pid,L:'A',sc:'6',scs:bl.scs,rows:[{role:'Key',fix:['650 W']}]})});
 T.until=S.until;const tu=async(f,a,ms)=>{const t=Date.now();while(Date.now()-t<(ms||30000)){try{if(await T.evaluate(f,a))return true}catch(x){}await T.waitForTimeout(200)}return false};
 ok('Build opens and brings every scene on the Light ID',await tu(()=>P&&!document.querySelector('#cover')&&P.scenes.filter(s=>s.setups.some(u=>setupL(u)==='A')).length===2),await T.evaluate(()=>P.scenes.map(s=>[s.num,s.setups.map(u=>[u.name,u.shots.map(x=>x.num)])])));
@@ -42,8 +42,9 @@ await go(v,{by:uid});ok('someone who can see the Sequencer can look',await v.unt
 await v.evaluate(()=>{setup().items.push(newItem('k_q24',9,9));changed()});await v.w(4000);ok('a viewer’s change is refused',await sv(()=>!P.scenes.some(s=>s.setups.some(u=>u.items.some(i=>i.x===9&&i.y===9)))));
 await go(n,{by:uid});await n.w(6000);ok('someone without access can’t open it',await n.evaluate(()=>!guest()&&P.title!=='Orchard Hours'));ok('no cover left behind',await n.evaluate(()=>!document.querySelector('#cover')));
 // comments
-await g.evaluate(async()=>{await spComment({su:setup().id,x:'Is this the 650?',ab:{k:'setup'}})});ok('comments reach the owner',await S.until(()=>OWN.pc.length===1&&!document.querySelector('.rtab[data-t="comments"]').hidden,null,15000));
+await g.evaluate(async()=>{await spComment({su:setup().id,x:'Is this the 650?',ab:{k:'setup'}})});ok('comments reach the owner',await S.until(()=>OWN.pc.length===1&&!document.querySelector('.rtab[data-t="comments"]')&&!!document.querySelector('#tree [data-pcopen]'),null,15000));
 // two edits to one thing by two people
+await g.evaluate(()=>onset(false));// on a phone the plan opens to the day, which only looks
 await Promise.all([sv(()=>{const r=allShots().find(x=>x.sh.num==='6A');snap();r.sh.notes='owner says';changed()}),g.evaluate(()=>{const r=allShots().find(x=>x.sh.num==='6A');snap();r.sh.notes='gaffer says';changed()})]);await S.w(5000);
 const cl=await Promise.all([S,g].map(p=>p.evaluate(()=>[allShots().find(x=>x.sh.num==='6A').sh.notes,CHGL.map(x=>x.t+'|'+x.m+'|'+x.g+'|'+x.gL)])));ok('both kept: one shows, the other waits in Changes',cl[0][0]===cl[1][0]&&cl[0][1].length+cl[1][1].length===1,cl);const lo=cl[0][1].length?S:g;
 await lo.evaluate(()=>chgOpen(true));await lo.screenshot({path:out+'/clash.png'});await lo.locator('#chgPop button',{hasText:'Keep Mine'}).click();ok('Keep Mine puts it back for both',await S.until(()=>true)&&await (lo===S?g:S).until(w=>allShots().find(x=>x.sh.num==='6A').sh.notes!==w,cl[0][0],20000));

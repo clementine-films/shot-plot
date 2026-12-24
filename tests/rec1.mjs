@@ -11,7 +11,7 @@ await A.evaluate(k=>{closeModal();loadProject(k)},key);ok('opens an old plan',aw
 await A.evaluate(()=>scheduleSave());ok('moves over to records on the first save',await A.until(async k=>{const r=CFAccount.collection('shotplot').doc(k),s=await r.get({source:'server'});return s.data().v===2&&!s.data().json&&(await r.collection('plot').get()).size>=7},key),await A.evaluate(async k=>{const s=await CFAccount.collection('shotplot').doc(k).get();return [Object.keys(s.data()),$('#saveStat').title,OWN.fresh,OWN.wait]},key));
 ok('key is the same',await A.evaluate(k=>gvKey()===k&&projId===k,key));
 ok('its images go with it',await A.until(async k=>(await CFAccount.collection('shotplot').doc(k).collection('img').doc('pkey1').get({source:'server'})).exists,key));
-ok('saved to account',await A.until(()=>/Saved to your account/.test($('#saveStat').title)));
+ok('saved to account',await A.until(()=>/Saved to your account/i.test($('#saveStat').title)));
 // second device
 const cB=await ctx(),B=await page(cB,SP,'B');await user(B,e,false);await B.w(2500);await B.evaluate(k=>{closeModal();loadProject(k)},key);ok('second device opens it',await B.until(()=>P.title==='Old Plan'&&setup().items.length===2));
 // different records
@@ -27,10 +27,10 @@ ok('same shot, two fields: both stay',await A.until(()=>shot().desc==='A desc'&&
 await Promise.all([A.evaluate(()=>{snap();shot().desc='Mine A';changed()}),B.evaluate(()=>{snap();shot().desc='Mine B';changed()})]);await A.w(4000);
 const st=await Promise.all([A,B].map(p=>p.evaluate(()=>[shot().desc,CLASH.map(x=>x.v)])));ok('same field: same version showing on both',st[0][0]===st[1][0],st);ok('the other one waits in Changes on the losing side',st[0][1].length+st[1][1].length===1,st);
 // offline
-await cA.setOffline(true);await A.evaluate(()=>{snap();setup().items.push(newItem('k_arrilite',5,5));changed()});await A.w(2500);ok('offline says so',await A.evaluate(()=>/Saved on this device/.test($('#saveStat').title)),await A.evaluate(()=>$('#saveStat').title));
+await cA.setOffline(true);await A.evaluate(()=>{snap();setup().items.push(newItem('k_arrilite',5,5));changed()});await A.w(2500);ok('offline says so',await A.evaluate(()=>/Saved on this device/i.test($('#saveStat').title)),await A.evaluate(()=>$('#saveStat').title));
 await B.evaluate(()=>{snap();setup().items[1].x=-9;setup().shots.push(mkShot('1C'));changed()});await B.w(3000);await cA.setOffline(false);
 ok('back online: B gets A’s light',await B.until(()=>setup().items.length===3,null,40000));ok('and A gets B’s',await A.until(()=>setup().items.length===3&&setup().items.some(i=>i.x===-9)&&setup().shots.length===3,null,40000),await A.evaluate(()=>[setup().items.map(i=>i.x),setup().shots.length]));
-ok('saved',await A.until(()=>/Saved to your account/.test($('#saveStat').title),null,30000));
+ok('saved',await A.until(()=>/Saved to your account/i.test($('#saveStat').title),null,30000));
 // offline, reload, back
 await cA.setOffline(true);await A.evaluate(()=>{snap();setup().notes='offline note';changed()});await A.w(2000);
 const c=await A.evaluate(()=>JSON.stringify([Object.keys(planGet(projId)),idxGet()[projId]]));await cA.setOffline(false);await A.reload();await A.waitForFunction(()=>window.P!==undefined||typeof P!=='undefined');
@@ -40,7 +40,7 @@ const A2=await page(cA,SP,'A2');await A2.until(()=>P&&!!ACCT_UID&&OWN.id&&!OWN.w
 await A.evaluate(()=>{snap();setup().items[0].x=11;changed()});ok('tab → tab',await A2.until(()=>setup().items[0].x===11));await A2.evaluate(()=>{snap();setup().items[1].y=12;changed()});ok('tab ← tab',await A.until(()=>setup().items[1].y===12&&setup().items[0].x===11));
 // refused save
 await A.evaluate(()=>{const d=CFAccount.db();window.__rt=d.runTransaction.bind(d);d.runTransaction=()=>Promise.reject({code:'permission-denied'});snap();setup().notes='refused';changed()});ok('a refused save: red Not Saved',await A.until(()=>$('#saveStat').title.trim()==='Not Saved'&&$('#saveStat').className==='bad'));await A.w(1500);ok('stays until it is through',await A.evaluate(()=>$('#saveStat').className==='bad'));
-await A.evaluate(()=>{CFAccount.db().runTransaction=window.__rt;doSave()});ok('then saved',await A.until(()=>/Saved to your account/.test($('#saveStat').title))&&await B.until(()=>setup().notes==='refused'));
+await A.evaluate(()=>{CFAccount.db().runTransaction=window.__rt;doSave()});ok('then saved',await A.until(()=>/Saved to your account/i.test($('#saveStat').title))&&await B.until(()=>setup().notes==='refused'));
 // nothing written twice
 const n=await A.evaluate(async()=>{const d=CFAccount.db();let n=0;const rt=d.runTransaction.bind(d);d.runTransaction=f=>{n++;return rt(f)};scheduleSave();await new Promise(r=>setTimeout(r,3000));d.runTransaction=rt;return n});ok('a save with nothing changed writes nothing',n===0,n);
 // delete
