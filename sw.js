@@ -7,7 +7,8 @@ const SHELL=['./','index.html','cf-account.js','leaflet.css','leaflet.js','pdf.m
   'vendor/firebase-app-compat.js','vendor/firebase-auth-compat.js','vendor/firebase-firestore-compat.js',
   'wm_closed_r11.png','wm_closed_r14.png','wm_open.png','wm_closed_bw_r11.png','wm_closed_bw_r14.png','wm_open_bw.png','favicon.png','apple-touch-icon.png','icon-192.png','icon-512.png','manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()));});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
+// Script Desk, Shot Plot and The Grove share one address, so they share this storage: each clears only its own old copies
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('shotplot-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 const FONTS=/^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 function fresh(req){return caches.open(CACHE).then(c=>new Promise(res=>{let done=false;const fall=()=>c.match(req,{ignoreSearch:true}).then(m=>m&&!done&&(done=true,res(m)));
   const t=setTimeout(fall,4000);
