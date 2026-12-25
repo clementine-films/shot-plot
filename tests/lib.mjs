@@ -10,6 +10,6 @@ export async function ctx(o={}){const W=o.W||+(process.env.W||1440),H=o.H||+(pro
   await c.route(/cf-account\.js/,r=>r.fulfill({path:GROVE,contentType:'application/javascript'}));return c;}
 export async function page(c,url,name='SP'){const p=await c.newPage();p.setDefaultTimeout(30000);p.on('pageerror',e=>errs.push(name+' '+String(e.stack||e).slice(0,600)));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load|ERR_|WebChannel|net::/.test(m.text()))errs.push(name+' console '+m.text().slice(0,400))});p.w=ms=>p.waitForTimeout(ms);
   p.until=async(f,a,ms)=>{const t=Date.now();while(Date.now()-t<(ms||20000)){try{if(await p.evaluate(f,a))return true}catch(e){}await p.waitForTimeout(200)}return false};if(url)await p.goto(url);return p;}
-export const SP='http://127.0.0.1:8002/',OLD='http://127.0.0.1:8003/';
+export const SP=process.env.SP||'http://127.0.0.1:8002/',OLD='http://127.0.0.1:8003/';
 export async function user(p,email,make=true){await p.waitForFunction(()=>window.CFAccount);await p.evaluate(async([e,m])=>{try{m?await CFAccount.create(e,'testtest1',e.split('@')[0]):await CFAccount.signIn(e,'testtest1')}catch(x){try{await CFAccount.signIn(e,'testtest1')}catch(y){console.error('signin',y.code)}}},[email,make]);await p.waitForFunction(()=>!!ACCT_UID);}
 export const mail=n=>n+Date.now()+Math.floor(Math.random()*1e4)+'@example.com';
