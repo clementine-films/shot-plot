@@ -1725,7 +1725,7 @@ function unitLine(it){const L=LIB[it.t],b=[unitNo(it),(it.label?it.label+' · ':
 $('#osTop').addEventListener('change',e=>{if(e.target.id==='osDay'){ONSET.auto=0;ONSET.day=e.target.value;osGo(0);}});
 $('#osTop').addEventListener('click',e=>{if(e.target.closest('#osEdit'))onset(false);});
 $('#osFoot').addEventListener('click',e=>{const a=e.target.closest('[data-os]');if(a)return osGo(ONSET.n+ +a.dataset.os);const s=e.target.closest('[data-ossh]');if(s){V.shotId=s.dataset.ossh;fixView();V.sel=null;ONSET.unit='';changed(true,true);osDraw();}});
-/* Lit is kept with the plan, by day. It isn't sent anywhere */
+/* Lit is kept with the plan, by day. The Grove is sent it too (gvIndex), and finishes that setup's Lighting step in the Day Tracker */
 $('#osFoot').addEventListener('change',e=>{if(e.target.id!=='osLit'||!osCan())return;const x=osList(ONSET.day)[ONSET.n];if(!x)return;ONSET.on=false;try{snap();const su=setup(),k=litKey(),o=Object.assign({},su.lit);if(e.target.checked)o[k]=Date.now();else delete o[k];if(Object.keys(o).length)su.lit=o;else delete su.lit;scheduleSave();}finally{ONSET.on=true;}osDraw();});
 /* a swipe goes to the next setup; two fingers still zoom, and a zoomed plan still drags */
 {let s=null;const box=$('#stage');const dn=e=>{if(!ONSET.on||e.pointerType==='mouse'&&e.button)return;s=ptrs.size>1?null:{x:e.clientX,y:e.clientY,z:Math.abs(V.zoom-(ONSET.z||V.zoom))<.5,vx:V.vx,vy:V.vy,t:Date.now()};};
@@ -8850,7 +8850,7 @@ const gvSame=(a,b)=>!!a&&!!b&&JSON.stringify(Object.assign({},a,{up:0,by:''}))==
 function gvIndex(key,rows,was){const had={};((was&&was.scenes)||[]).forEach(sc=>(sc.setups||[]).forEach(u=>had[u.id]=u));
   const idx=Object.assign({id:key,title:P.title||'Untitled',up:Date.now(),by:(CFAccount.user()||{}).displayName||'',scenes:[]},gvTop());
   for(const r of rows){const S={id:r.sc.id,num:String(r.sc.num),head:sceneHeading(r.sc),setups:[]};if(r.sc.sid)S.sid=r.sc.sid;
-    for(const {su,c,o} of r.L){const p=had[su.id];const h=p&&(p.c===c||o.includes(p.c)||p.c===undefined&&o.includes(p.h))?p.h:c;const e=Object.assign({id:su.id,name:su.name,h,c,shots:(su.shots||[]).filter(x=>!isPh(x)).map(x=>String(x.num)),g:su.grove||null},gvRows(su,r.sc));if(p&&p.ph)e.ph=p.ph;if(p&&p.at)e.at=p.at;S.setups.push(e);}
+    for(const {su,c,o} of r.L){const p=had[su.id];const h=p&&(p.c===c||o.includes(p.c)||p.c===undefined&&o.includes(p.h))?p.h:c;const e=Object.assign({id:su.id,name:su.name,h,c,shots:(su.shots||[]).filter(x=>!isPh(x)).map(x=>String(x.num)),g:su.grove||null},gvRows(su,r.sc));if(su.lit&&Object.keys(su.lit).length)e.lit=Object.assign({},su.lit);if(p&&p.ph)e.ph=p.ph;if(p&&p.at)e.at=p.at;S.setups.push(e);}
     idx.scenes.push(S);}
   return {idx,had};}
 async function gvFeed(){clearTimeout(GV.t);if(gvOff())return;if(GV.hold){gvSoon(1500);return;}if(GV.busy){GV.again=true;return;}GV.busy=true;let later=0;
