@@ -2,7 +2,7 @@
    The page itself is fetched fresh whenever there's a connection (so updates arrive right away) and falls back to
    the saved copy offline. Everything else the app needs is kept on the device and refreshed in the background.
    Sign-in and account saving go straight to Firebase and are never touched here. Map tiles for location views need a connection. */
-const CACHE='shotplot-v30';
+const CACHE='shotplot-v31';
 const SHELL=['./','index.html','cf-account.js','leaflet.css','leaflet.js','pdf.min.js','pdf.worker.min.js','three.min.js',
   'vendor/firebase-app-compat.js','vendor/firebase-auth-compat.js','vendor/firebase-firestore-compat.js',
   'vendor/fonts/Lato-Regular.ttf','vendor/fonts/Lato-Bold.ttf','vendor/fonts/EBGaramond-Medium.ttf','vendor/fonts/EBGaramond-Italic.ttf',
