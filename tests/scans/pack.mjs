@@ -1,0 +1,4 @@
+// The same photo scan packed with Draco and with meshopt: run after make.py, beside a node_modules with @gltf-transform/core, extensions, functions, draco3dgltf and meshoptimizer
+import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS,KHRDracoMeshCompression} from '@gltf-transform/extensions';import {draco,meshopt} from '@gltf-transform/functions';import draco3d from 'draco3dgltf';import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer';
+await MeshoptEncoder.ready;const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.encoder':await draco3d.createEncoderModule(),'draco3d.decoder':await draco3d.createDecoderModule(),'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});
+for(const [n,f] of [['draco',draco()],['meshopt',meshopt({encoder:MeshoptEncoder})]]){const d=await io.read('/tmp/scans/kitchen-photo.glb');await d.transform(f);await io.write(`/tmp/scans/kitchen-${n}.glb`,d);}
